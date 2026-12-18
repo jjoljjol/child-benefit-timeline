@@ -1,0 +1,15 @@
+{
+  "name": "우리 아이 2027 지원금 입금 타임라인 · AIorSI",
+  "short_name": "우리 아이 2027 지원",
+  "description": "Estimate 2027 child benefit payment timelines and July settlement in your browser.",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f8fafc",
+  "theme_color": "#2563eb",
+  "icons": [
+    {"src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}
+  ]
+}
