@@ -11,6 +11,7 @@ self.addEventListener('activate', (event) => {
 });
 
 // App shell: network-first (revalidate with HTTP cache), fall back to the cache only offline.
+// Only same-origin GET requests are handled; cross-origin requests go to the network untouched.
 async function networkFirst(req) {
   const cache = await caches.open(CACHE);
   try {
