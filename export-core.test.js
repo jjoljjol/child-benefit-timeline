@@ -163,21 +163,38 @@ test('ICS for retroactive birth includes pre-July old benefits and settlement ev
   assert.ok(settlement[0].props.SUMMARY.includes('7월 차액 정산'));
   assert.ok(settlement[0].props.SUMMARY.includes('[예상]'));
 
-  const march = events.find((ev) => ev.props.UID.startsWith('cbt-2027-03'));
+  const march = events.find((ev) => ev.props.UID.includes('-2027-03@'));
   assert.ok(march.props.DESCRIPTION.includes('기존 급여'));
   assert.equal(march.props.DESCRIPTION.includes('settlement'), false);
+  assert.ok(march.props.DESCRIPTION.includes('실제 입금일이 아닙니다'));
 
-  const july = events.find((ev) => ev.props.UID.startsWith('cbt-2027-07'));
+  const july = events.find((ev) => ev.props.UID.includes('-2027-07@'));
   assert.ok(july.props.DESCRIPTION.includes('아동기본수당'));
   assert.equal(july.props.SUMMARY.includes('정산'), false);
+
+  // UID includes an input fingerprint: cbt-<8 hex>-<key>@domain, never the raw name.
+  for (const ev of events) {
+    assert.match(ev.props.UID, /^cbt-[0-9a-f]{8}-(?:settlement-)?\d{4}-\d{2}@child-benefit-timeline\.aiorsi$/);
+  }
+  // Different child / inputs produce different UIDs for the same month.
+  const otherInput = { ...retroInput, birthDate: '2027-03-16' };
+  const otherEvents = parseVevents(buildIcs(computeTimeline(otherInput), otherInput, { alarm: false }));
+  const otherMarch = otherEvents.find((ev) => ev.props.UID.includes('-2027-03@'));
+  assert.notEqual(otherMarch.props.UID, march.props.UID);
+  const otherSettlement = otherEvents.find((ev) => ev.props.UID.includes('settlement'));
+  assert.notEqual(otherSettlement.props.UID, settlement[0].props.UID);
 });
 
-test('ICS for zero-settlement retroactive birth has no settlement event', () => {
+test('ICS for January retroactive birth includes the benefit-by-benefit settlement event', () => {
   const input = { birthDate: '2027-01-10', rank: 'first', region: 'basic', homeCareMonths: 12 };
   const result = computeTimeline(input);
-  assert.equal(result.julySettlement.difference, 0);
+  assert.equal(result.julySettlement.difference, 2_400_000);
   const events = parseVevents(buildIcs(result, input, { alarm: false }));
-  assert.equal(events.some((ev) => ev.props.UID.includes('settlement')), false);
+  const settlement = events.filter((ev) => ev.props.UID.includes('settlement'));
+  assert.equal(settlement.length, 1);
+  assert.match(settlement[0].props.UID, /^cbt-[0-9a-f]{8}-settlement-2027-07@/);
+  assert.ok(settlement[0].props.DESCRIPTION.includes('아이맞이지원금'));
+  assert.ok(settlement[0].props.DESCRIPTION.includes('아동기본수당'));
 });
 
 test('ICS for not-eligible birth is an empty but valid calendar', () => {
