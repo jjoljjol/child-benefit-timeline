@@ -1,0 +1,220 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  BASIS_DATE,
+  IS_ESTIMATE,
+  POLICY,
+  computeTimeline,
+  formatShortWon,
+  formatWon,
+  getBoundary,
+  normalizeInput,
+  parseIsoDate,
+} from './policy-2027.js';
+
+test('basis date and estimate flag are exposed', () => {
+  assert.equal(BASIS_DATE, '2026-12-19');
+  assert.equal(IS_ESTIMATE, true);
+  assert.equal(POLICY.basisDate, '2026-12-19');
+  assert.equal(POLICY.reformStart, '2027-07-01');
+  assert.equal(POLICY.retroactiveStart, '2027-01-01');
+});
+
+test('date parsing rejects invalid dates', () => {
+  assert.equal(parseIsoDate('2027-02-29'), null);
+  assert.equal(parseIsoDate('2027-13-01'), null);
+  assert.equal(parseIsoDate('2027-3-1'), null);
+  assert.equal(parseIsoDate(''), null);
+  assert.equal(parseIsoDate('2028-02-29'), '2028-02-29');
+});
+
+test('three boundary cases: 2026 vs 2027 H1 vs 2027 H2', () => {
+  assert.equal(getBoundary('2026-12-31'), 'not_eligible');
+  assert.equal(getBoundary('2027-01-01'), 'retroactive_july_settlement');
+  assert.equal(getBoundary('2027-06-30'), 'retroactive_july_settlement');
+  assert.equal(getBoundary('2027-07-01'), 'new_system');
+  assert.equal(getBoundary('2027-12-31'), 'new_system');
+
+  const notEligible = computeTimeline({ birthDate: '2026-12-31', rank: 'first', region: 'basic', homeCareMonths: 0 });
+  assert.equal(notEligible.eligibleForReform, false);
+  assert.equal(notEligible.boundary, 'not_eligible');
+  assert.equal(notEligible.months.length, 0);
+  assert.equal(notEligible.summary, null);
+  assert.ok(notEligible.oldSystemGuide.message.includes('대상이 아닙니다'));
+
+  const retro = computeTimeline({ birthDate: '2027-01-01', rank: 'first', region: 'basic', homeCareMonths: 0 });
+  assert.equal(retro.boundary, 'retroactive_july_settlement');
+  assert.ok(retro.julySettlement);
+
+  const newSystem = computeTimeline({ birthDate: '2027-07-01', rank: 'first', region: 'basic', homeCareMonths: 0 });
+  assert.equal(newSystem.boundary, 'new_system');
+  assert.equal(newSystem.julySettlement, null);
+});
+
+test('new system: first child, basic region, no home care', () => {
+  const result = computeTimeline({ birthDate: '2027-08-15', rank: 'first', region: 'basic', homeCareMonths: 0 });
+  assert.equal(result.months.length, 156);
+  assert.equal(result.months[0].key, '2027-08');
+  assert.equal(result.months[155].key, '2040-07');
+
+  const first = result.months[0];
+  const ict = first.items.find((it) => it.type === 'ict');
+  assert.equal(ict.amount, 2_500_000);
+  assert.equal(ict.round, 1);
+  assert.equal(first.items.find((it) => it.type === 'allowance_cash').amount, 100_000);
+  assert.equal(first.items.find((it) => it.type === 'allowance_voucher').amount, 100_000);
+  assert.equal(first.items.some((it) => it.type === 'homecare'), false);
+  assert.equal(first.total, 2_700_000);
+
+  const ictMonths = result.months.filter((m) => m.items.some((it) => it.type === 'ict')).map((m) => m.key);
+  assert.deepEqual(ictMonths, ['2027-08', '2027-11', '2028-02', '2028-05']);
+
+  assert.equal(result.summary.ictTotal, 10_000_000);
+  assert.equal(result.summary.ictInstallment, 2_500_000);
+  assert.equal(result.summary.monthlyAllowanceTotal, 200_000);
+  assert.equal(result.summary.totalUntil13, 10_000_000 + 156 * 200_000);
+  assert.equal(result.summary.julySettlement, null);
+  assert.equal(result.months.reduce((s, m) => s + m.total, 0), result.summary.totalUntil13);
+});
+
+test('new system: second child, preferred region, 12 months home care', () => {
+  const result = computeTimeline({ birthDate: '2027-09-01', rank: 'second', region: 'preferred', homeCareMonths: 12 });
+  assert.equal(result.summary.ictTotal, 17_000_000);
+  assert.equal(result.summary.ictInstallment, 4_250_000);
+  assert.equal(result.summary.monthlyAllowanceCash, 150_000);
+  assert.equal(result.summary.monthlyAllowanceVoucher, 150_000);
+  assert.equal(result.summary.monthlyAllowanceTotal, 300_000);
+
+  const addonMonths = result.months.filter((m) => m.items.some((it) => it.type === 'homecare'));
+  assert.equal(addonMonths.length, 12);
+  assert.equal(addonMonths[0].key, '2027-09');
+  assert.equal(addonMonths[11].key, '2028-08');
+
+  const expected = 17_000_000 + 156 * 300_000 + 12 * 300_000;
+  assert.equal(result.summary.totalUntil13, expected);
+  assert.ok(result.caveats.length >= 6);
+});
+
+test('new system: third child or more gets 15M plus 5M preferred bonus', () => {
+  const result = computeTimeline({ birthDate: '2027-10-10', rank: 'third', region: 'preferred', homeCareMonths: 24 });
+  assert.equal(result.summary.ictTotal, 20_000_000);
+  assert.equal(result.summary.ictInstallment, 5_000_000);
+  assert.equal(result.months[0].items.find((it) => it.type === 'ict').amount, 5_000_000);
+
+  const resultBasic = computeTimeline({ birthDate: '2027-10-10', rank: 'third', region: 'basic', homeCareMonths: 0 });
+  assert.equal(resultBasic.summary.ictTotal, 15_000_000);
+  assert.equal(resultBasic.summary.ictInstallment, 3_750_000);
+});
+
+test('home care months are clamped to 24 months', () => {
+  const over = computeTimeline({ birthDate: '2027-08-01', rank: 'first', region: 'basic', homeCareMonths: 30 });
+  assert.equal(over.input.homeCareMonths, 24);
+  assert.equal(over.summary.homeCareMonths, 24);
+  assert.equal(over.months.filter((m) => m.items.some((it) => it.type === 'homecare')).length, 24);
+
+  const zero = computeTimeline({ birthDate: '2027-08-01', rank: 'first', region: 'basic', homeCareMonths: 0 });
+  assert.equal(zero.months.some((m) => m.items.some((it) => it.type === 'homecare')), false);
+});
+
+test('retroactive: March 2027 first child basic with 12 months home care', () => {
+  const result = computeTimeline({ birthDate: '2027-03-15', rank: 'first', region: 'basic', homeCareMonths: 12 });
+  assert.equal(result.boundary, 'retroactive_july_settlement');
+
+  // March-June are paid with old benefits first.
+  const march = result.months[0];
+  assert.equal(march.key, '2027-03');
+  assert.equal(march.items.some((it) => it.type === 'old_first_meeting'), true);
+  assert.equal(march.items.find((it) => it.type === 'old_first_meeting').amount, 2_000_000);
+  assert.equal(march.items.find((it) => it.type === 'old_parent_benefit').amount, 1_000_000);
+  assert.equal(march.items.find((it) => it.type === 'old_child_allowance').amount, 100_000);
+  assert.equal(march.items.some((it) => it.type === 'ict'), false);
+  assert.equal(march.total, 3_100_000);
+
+  for (const key of ['2027-04', '2027-05', '2027-06']) {
+    const row = result.months.find((m) => m.key === key);
+    assert.equal(row.total, 1_100_000);
+    assert.equal(row.items.some((it) => it.type === 'allowance_cash'), false);
+  }
+
+  // July settlement: new expected (ICT round 1+2 + allowance + addon) 7,000,000 - old 6,400,000 = 600,000.
+  assert.equal(result.julySettlement.oldPreJuly, 6_400_000);
+  assert.equal(result.julySettlement.newPreJuly, 7_000_000);
+  assert.equal(result.julySettlement.difference, 600_000);
+  assert.equal(result.summary.julySettlement, 600_000);
+
+  const july = result.months.find((m) => m.key === '2027-07');
+  assert.equal(july.items[0].type, 'settlement');
+  assert.equal(july.items[0].amount, 600_000);
+  assert.equal(july.items.some((it) => it.type === 'allowance_cash'), true);
+  assert.equal(july.items.some((it) => it.type === 'homecare'), true);
+  assert.equal(july.items.some((it) => it.type === 'ict'), false);
+
+  // ICT installments after July: Sep (round 3) and Dec (round 4).
+  const ictMonths = result.months.filter((m) => m.items.some((it) => it.type === 'ict')).map((m) => m.key);
+  assert.deepEqual(ictMonths, ['2027-09', '2027-12']);
+
+  // Pre-July months (4) are shown as old benefits + settlement, not as new-system allowance/addon.
+  const expectedTotal = 6_400_000 + 600_000 + 5_000_000 + 152 * 200_000 + 8 * 300_000;
+  assert.equal(result.summary.totalUntil13, expectedTotal);
+  assert.equal(expectedTotal, 44_800_000);
+  assert.equal(result.summary.ictScheduledInTimeline, 5_000_000);
+  assert.equal(result.caveats.some((c) => c.includes('환수 없음')), true);
+});
+
+test('retroactive: first child January birth has zero settlement when old benefits are larger', () => {
+  const result = computeTimeline({ birthDate: '2027-01-10', rank: 'first', region: 'basic', homeCareMonths: 12 });
+  // New expected Jan-Jun: ICT 5,000,000 + allowance 1,200,000 + addon 1,800,000 = 8,000,000.
+  assert.equal(result.julySettlement.newPreJuly, 8_000_000);
+  // Old Jan-Jun: first meeting 2,000,000 + parent 6,000,000 + child allowance 600,000 = 8,600,000.
+  assert.equal(result.julySettlement.oldPreJuly, 8_600_000);
+  assert.equal(result.julySettlement.difference, 0);
+  assert.equal(result.summary.julySettlement, 0);
+  const july = result.months.find((m) => m.key === '2027-07');
+  assert.equal(july.items.some((it) => it.type === 'settlement'), false);
+  assert.equal(result.months.find((m) => m.key === '2027-01').items[0].type, 'old_first_meeting');
+});
+
+test('retroactive: second child preferred region June birth gets positive settlement', () => {
+  const result = computeTimeline({ birthDate: '2027-06-20', rank: 'second', region: 'preferred', homeCareMonths: 6 });
+  // Only June is pre-July. ICT round 1 = 4,250,000 + allowance 300,000 + addon 300,000 = 4,850,000.
+  assert.equal(result.julySettlement.newPreJuly, 4_850_000);
+  // Old June: first meeting 3,000,000 + parent 1,000,000 + child allowance 100,000 = 4,100,000.
+  assert.equal(result.julySettlement.oldPreJuly, 4_100_000);
+  assert.equal(result.julySettlement.difference, 750_000);
+  assert.equal(result.summary.monthsCount, 156);
+});
+
+test('retroactive: February second child preferred region settlement is positive', () => {
+  const result = computeTimeline({ birthDate: '2027-02-10', rank: 'second', region: 'preferred', homeCareMonths: 24 });
+  // Feb-Jun: ICT 4,250,000 x 2 + allowance 1,500,000 + addon 1,500,000 = 11,500,000.
+  assert.equal(result.julySettlement.newPreJuly, 11_500_000);
+  // Old: 3,000,000 + 5,000,000 + 500,000 = 8,500,000.
+  assert.equal(result.julySettlement.oldPreJuly, 8_500_000);
+  assert.equal(result.julySettlement.difference, 3_000_000);
+  const ictMonths = result.months.filter((m) => m.items.some((it) => it.type === 'ict')).map((m) => m.key);
+  assert.deepEqual(ictMonths, ['2027-08', '2027-11']);
+});
+
+test('invalid inputs throw RangeError', () => {
+  assert.throws(() => normalizeInput({ birthDate: 'nope' }), RangeError);
+  assert.throws(() => normalizeInput({ birthDate: '2027-08-01', rank: 'fourth' }), RangeError);
+  assert.throws(() => normalizeInput({ birthDate: '2027-08-01', region: 'other' }), RangeError);
+  assert.throws(() => normalizeInput({ birthDate: '2027-08-01', homeCareMonths: -1 }), RangeError);
+  assert.throws(() => normalizeInput({ birthDate: '2027-08-01', homeCareMonths: 'abc' }), RangeError);
+  assert.throws(() => computeTimeline(null), RangeError);
+});
+
+test('name is trimmed and limited to 20 characters', () => {
+  const input = normalizeInput({ birthDate: '2027-08-01', name: '  하늘하늘하늘하늘하늘하늘하늘하늘하늘하늘하늘  ' });
+  assert.equal(input.name.length, 20);
+  const result = computeTimeline({ birthDate: '2027-08-01', name: '하늘' });
+  assert.equal(result.summary.childLabel, '하늘');
+});
+
+test('format helpers produce Korean won text', () => {
+  assert.equal(formatWon(2500000), '2,500,000원');
+  assert.equal(formatShortWon(10_000_000), '1,000만 원');
+  assert.equal(formatShortWon(3_750_000), '375만 원');
+  assert.equal(formatShortWon(0), '0원');
+  assert.equal(formatWon(-5000), '-5,000원');
+});
