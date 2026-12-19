@@ -71,6 +71,7 @@ input:focus{border-color:var(--brand)}
 .settle-row strong{white-space:nowrap}
 .settle-total{font-size:1.35rem;font-weight:800;color:#065f46;margin:.75rem 0 .25rem}
 .settle-emphasis{font-weight:800;color:#065f46}
+.settle-ict-note{background:#fff;border:1px solid #6ee7b7;border-radius:10px;padding:.55rem .75rem;font-size:.92rem;font-weight:700;color:#064e3b;margin:.5rem 0 .25rem;word-break:keep-all}
 .actions-row{display:flex;flex-wrap:wrap;gap:.6rem}
 .check{display:flex;align-items:center;gap:.5rem;min-height:48px;margin-top:.5rem;font-size:.95rem;cursor:pointer}
 .check input{width:22px;height:22px;accent-color:var(--brand)}
@@ -110,6 +111,7 @@ input:focus{border-color:var(--brand)}
 .existing-search-row input{flex:1 1 12rem;min-width:0}
 .existing-search-row .btn{flex:0 0 auto}
 .existing-filter{margin:.25rem 0 .5rem}
+.existing-filter-note{margin:.1rem 0 .25rem;padding:.45rem .7rem;background:#fffbeb;border:1px solid #fcd34d;border-radius:10px;color:#78350f;font-weight:600;word-break:keep-all}
 .filter-chips{display:flex;flex-wrap:wrap;gap:.45rem}
 .filter-chip{display:inline-flex;align-items:center;gap:.4rem;min-height:48px;padding:.4rem .85rem;border:2px solid #64748b;border-radius:99px;background:#fff;color:var(--fg);font:inherit;font-size:.92rem;font-weight:700;cursor:pointer}
 .filter-chip:hover{background:#eff6ff}
@@ -134,6 +136,8 @@ input:focus{border-color:var(--brand)}
 .benefit-meta>div{margin:.4rem 0}
 .benefit-meta dt{font-size:.82rem;font-weight:800;color:var(--brand-strong)}
 .benefit-meta dd{margin:.05rem 0 0;font-size:.94rem;word-break:keep-all;overflow-wrap:anywhere}
+mark.search-mark{background:#fef08a;color:#0f172a;border-radius:3px;padding:0 .08em;box-shadow:0 0 0 1px #fde047 inset}
+.benefit-head h3 mark.search-mark,.status-badge mark.search-mark{background:#fde68a;color:#0f172a}
 .benefit-source{margin:.7rem 0 0;padding-top:.55rem;border-top:1px dashed #cbd5e1;display:flex;flex-wrap:wrap;align-items:center;gap:.35rem .6rem;font-size:.95rem;color:var(--fg)}
 .benefit-source a{display:inline-flex;align-items:center;min-height:48px;font-weight:800}
 .benefit-checked{display:inline-flex;align-items:center;min-height:1.9rem;padding:.15rem .65rem;border-radius:99px;background:#f1f5f9;border:1px solid #94a3b8;color:#0f172a;font-size:.92rem;font-weight:800;white-space:nowrap}

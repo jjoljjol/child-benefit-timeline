@@ -1,10 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
   BASIS_DATE,
   IS_ESTIMATE,
   POLICY,
   computeTimeline,
+  formatIctRoundsNote,
   formatShortWon,
   formatWon,
   getBoundary,
@@ -217,4 +219,87 @@ test('format helpers produce Korean won text', () => {
   assert.equal(formatShortWon(3_750_000), '375만 원');
   assert.equal(formatShortWon(0), '0원');
   assert.equal(formatWon(-5000), '-5,000원');
+});
+
+test('2027-03-15: 정산에는 아이맞이지원금 1·2회차가 합산되고 타임라인에는 3·4회차가 표시된다', () => {
+  const result = computeTimeline({ birthDate: '2027-03-15', rank: 'first', region: 'basic', homeCareMonths: 12 });
+  assert.equal(result.summary.totalUntil13, 44_800_000);
+  assert.equal(result.summary.julySettlement, 600_000);
+  assert.deepEqual(result.julySettlement.ictRoundsInSettlement, [1, 2]);
+  assert.deepEqual(result.julySettlement.ictRoundsInTimeline, [3, 4]);
+
+  // 타임라인에는 정말로 3·4회차만 있고 1·2회차는 없다(정산에 합산).
+  const ictRoundsInTimeline = result.months
+    .flatMap((m) => m.items.filter((it) => it.type === 'ict').map((it) => it.round));
+  assert.deepEqual(ictRoundsInTimeline, [3, 4]);
+  const settlementJuly = result.months.find((m) => m.key === '2027-07');
+  assert.equal(settlementJuly.items[0].type, 'settlement');
+  assert.equal(settlementJuly.items[0].amount, 600_000);
+
+  const note = formatIctRoundsNote(result.julySettlement);
+  assert.ok(note.includes('아이맞이지원금 1·2회차'));
+  assert.ok(note.includes('기존 첫만남이용권 포함 비교'));
+  assert.ok(note.includes('7월 차액 정산에 합산 반영'));
+  assert.ok(note.includes('3·4회차가 타임라인에 표시'));
+  assert.equal(formatIctRoundsNote(null), '');
+
+  // 정산 카드와 계산 로직이 같은 문구를 쓰는지 확인
+  const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
+  assert.ok(app.includes('formatIctRoundsNote(settle)'));
+  assert.ok(app.includes("class: 'settle-ict-note'"));
+});
+
+test('2027-01~03월생은 1·2회차, 2027-04~06월생은 1회차만 7월 정산에 합산된다', () => {
+  for (const birthDate of ['2027-01-01', '2027-02-10', '2027-03-31']) {
+    const r = computeTimeline({ birthDate, rank: 'first', region: 'basic', homeCareMonths: 0 });
+    assert.deepEqual(r.julySettlement.ictRoundsInSettlement, [1, 2], birthDate);
+    assert.deepEqual(r.julySettlement.ictRoundsInTimeline, [3, 4], birthDate);
+    const note = formatIctRoundsNote(r.julySettlement);
+    assert.ok(note.includes('1·2회차') && note.includes('3·4회차'), birthDate);
+    // 정산·타임라인 회차를 다 더하면 아이맞이지원금 4회차 총액과 같다.
+    const totalRounds = [
+      ...r.julySettlement.ictRoundsInSettlement,
+      ...r.julySettlement.ictRoundsInTimeline,
+    ];
+    assert.deepEqual(totalRounds, [1, 2, 3, 4], birthDate);
+  }
+  for (const birthDate of ['2027-04-01', '2027-05-15', '2027-06-30']) {
+    const r = computeTimeline({ birthDate, rank: 'first', region: 'basic', homeCareMonths: 0 });
+    assert.deepEqual(r.julySettlement.ictRoundsInSettlement, [1], birthDate);
+    assert.deepEqual(r.julySettlement.ictRoundsInTimeline, [2, 3, 4], birthDate);
+    const note = formatIctRoundsNote(r.julySettlement);
+    assert.ok(note.includes('아이맞이지원금 1회차'), birthDate);
+    assert.ok(note.includes('2·3·4회차가 타임라인에 표시'), birthDate);
+    assert.ok(!note.includes('1·2회차'), birthDate);
+    const totalRounds = [
+      ...r.julySettlement.ictRoundsInSettlement,
+      ...r.julySettlement.ictRoundsInTimeline,
+    ];
+    assert.deepEqual(totalRounds, [1, 2, 3, 4], birthDate);
+  }
+  // 2027-07 이후 출생은 정산 자체가 없다.
+  const fresh = computeTimeline({ birthDate: '2027-07-01', rank: 'first', region: 'basic', homeCareMonths: 0 });
+  assert.equal(fresh.julySettlement, null);
+  assert.equal(formatIctRoundsNote(fresh.julySettlement), '');
+});
+
+test('가정양육 라벨은 만 0~1세(생후 0~23개월, 총 24개월) 기준으로 통일되어 있다', () => {
+  const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+  const result = computeTimeline({ birthDate: '2027-08-15', rank: 'first', region: 'basic', homeCareMonths: 24 });
+  const homecareMonths = result.months.filter((m) => m.items.some((it) => it.type === 'homecare'));
+  assert.equal(homecareMonths.length, 24);
+  assert.equal(homecareMonths[0].ageMonths, 0);
+  assert.equal(homecareMonths[23].ageMonths, 23);
+  assert.equal(homecareMonths.every((m) => m.ageMonths < 24), true);
+  assert.ok(homecareMonths[0].items.find((it) => it.type === 'homecare').label.includes('0~23개월'));
+
+  // 입력 라벨·도움말·FAQ·구조화 데이터 모두 같은 표현을 쓴다.
+  assert.ok(html.includes('가정양육 기간 — 만 0~1세(생후 0~23개월, 총 24개월)'));
+  assert.ok(html.includes('만 0~1세(생후 0~23개월, 총 24개월) 중 어린이집을 쓰지 않는 예정 개월 수(0~24)'));
+  assert.equal((html.match(/만 0~1세\(생후 0~23개월, 총 24개월\)/g) || []).length >= 4, true);
+  assert.ok(!html.includes('가정양육 기간 (0~1세, 어린이집 미이용 예정 개월)'));
+  assert.ok(!html.includes('0~1세(생후 24개월 미만) 어린이집'));
+
+  const sw = readFileSync(new URL('./sw.js', import.meta.url), 'utf8');
+  assert.ok(sw.includes("aiorsi-child-benefit-v0.3.2"));
 });

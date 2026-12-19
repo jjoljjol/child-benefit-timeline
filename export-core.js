@@ -67,7 +67,7 @@ export function buildKakaoSummary(result, input) {
     );
     if (s.homeCareMonths > 0) {
       lines.push(
-        `■ 0~1세 가정양육 가산: 월 ${formatShortWon(s.homeCareAddonMonthly)} × ${s.homeCareMonths}개월`,
+        `■ 만 0~1세 가정양육 가산(0~23개월, 총 24개월): 월 ${formatShortWon(s.homeCareAddonMonthly)} × ${s.homeCareMonths}개월`,
       );
     }
     if (result.julySettlement) {

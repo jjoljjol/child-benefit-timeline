@@ -4,6 +4,7 @@ import {
   RANK_LABELS,
   REGION_LABELS,
   computeTimeline,
+  formatIctRoundsNote,
   formatShortWon,
   formatWon,
   parseIsoDate,
@@ -19,9 +20,11 @@ import {
   BENEFIT_CATEGORIES,
   CHECKED_AT,
   EXISTING_BENEFITS,
+  buildCategoryCountNote,
   countByCategory,
   getBenefitCategories,
   getBoundaryGuidance,
+  highlightTextHtml,
   searchExistingBenefits,
 } from './existing-benefits.js';
 
@@ -39,6 +42,7 @@ const statusEl = $('#save-status');
 const existingNowEl = $('#existing-now');
 const existingQueryInput = $('#existing-query');
 const existingCategoryEl = $('#existing-categories');
+const existingFilterNoteEl = $('#existing-filter-note');
 const existingCountEl = $('#existing-result-count');
 const existingEmptyEl = $('#existing-empty');
 const existingListEl = $('#existing-list');
@@ -69,6 +73,14 @@ function create(tag, props = {}, children = []) {
     if (child === null || child === undefined || child === false) continue;
     node.append(child.nodeType ? child : document.createTextNode(String(child)));
   }
+  return node;
+}
+
+// 검색어가 일치한 부분에만 <mark>를 붙인다. highlightTextHtml이 원문·검색어를 모두 escapeHtml하므로
+// innerHTML에는 우리가 만든 <mark class="search-mark"> 말고는 태그가 들어가지 않는다.
+function createHighlighted(tag, text, query, props = {}) {
+  const node = create(tag, props);
+  node.innerHTML = highlightTextHtml(text, query);
   return node;
 }
 
@@ -251,6 +263,7 @@ function renderSettlement(result) {
           ? '7월에 한꺼번에 지급(예상)'
           : '기존 급여가 더 커서 추가 차액이 없어요. (0원, 환수 없음 가정)',
     }),
+    create('p', { class: 'settle-ict-note', text: formatIctRoundsNote(settle) }),
     create('p', {
       class: 'help',
       text: '차액 = 새 제도 예상액 − 기존 급여. 시행령 전 참고값이라 실제 정산 방식·금액과 다를 수 있습니다.',
@@ -317,6 +330,7 @@ function renderActions(result) {
 
 function buildCategoryButtons() {
   const counts = countByCategory();
+  if (existingFilterNoteEl) existingFilterNoteEl.textContent = buildCategoryCountNote();
   existingCategoryEl.replaceChildren(
     ...BENEFIT_CATEGORIES.map((category) => {
       const count = category === '전체' ? EXISTING_BENEFITS.length : counts[category] ?? 0;
@@ -377,17 +391,25 @@ function renderExistingList() {
     ...results.map((item) =>
       create('article', { class: 'benefit-card', dataset: { status: item.reformStatus, id: item.id } }, [
         create('div', { class: 'benefit-head' }, [
-          create('h3', { text: item.name }),
-          create('span', {
+          createHighlighted('h3', item.name, query),
+          createHighlighted('span', item.reformStatus, query, {
             class: `status-badge ${STATUS_CLASS[item.reformStatus] || ''}`,
-            text: item.reformStatus,
           }),
         ]),
-        create('p', { class: 'benefit-cat', text: getBenefitCategories(item).join(' · ') }),
+        createHighlighted('p', getBenefitCategories(item).join(' · '), query, { class: 'benefit-cat' }),
         create('dl', { class: 'benefit-meta' }, [
-          create('div', {}, [create('dt', { text: '대상 요약' }), create('dd', { text: item.summary })]),
-          create('div', {}, [create('dt', { text: '지원 내용' }), create('dd', { text: item.support })]),
-          create('div', {}, [create('dt', { text: '신청처' }), create('dd', { text: item.applyVia })]),
+          create('div', {}, [
+            create('dt', { text: '대상 요약' }),
+            createHighlighted('dd', item.summary, query),
+          ]),
+          create('div', {}, [
+            create('dt', { text: '지원 내용' }),
+            createHighlighted('dd', item.support, query),
+          ]),
+          create('div', {}, [
+            create('dt', { text: '신청처' }),
+            createHighlighted('dd', item.applyVia, query),
+          ]),
         ]),
         create('p', { class: 'benefit-source' }, [
           create('a', {

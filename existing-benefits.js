@@ -484,6 +484,84 @@ export function countByCategory(items = EXISTING_BENEFITS) {
   return counts;
 }
 
+// 둘 이상의 카테고리에 중복 포함된 사업(부모급여·아동수당·첫만남이용권).
+export function getOverlappingCategoryItems(items = EXISTING_BENEFITS) {
+  return items.filter((item) => getBenefitCategories(item).length > 1);
+}
+
+// 카테고리 필터 건수 합계가 전체 사업 수보다 큰 이유를 한 줄로 안내한다.
+export function buildCategoryCountNote(items = EXISTING_BENEFITS) {
+  const overlapping = getOverlappingCategoryItems(items);
+  if (overlapping.length === 0) return '';
+  const names = overlapping.map((item) => item.name).join('·');
+  return `일부 사업(${names})은 두 카테고리에 중복 포함돼 합계가 전체 ${items.length}개보다 많아요.`;
+}
+
+// HTML 안전 이스케이프: 검색어·데이터는 모두 사용자 브라우저 안에서만 다루지만 raw HTML 주입을 막는다.
+export function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function escapeRegExp(value) {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+// 검색어 토큰과 일치하는 부분을 escapeHtml한 뒤 <mark>로 감싼 HTML 문자열을 돌려준다.
+// 원문·검색어 어느 쪽도 raw HTML로 들어가지 않고, 출력의 태그는 아래 <mark> 하나뿐이다.
+export function highlightTextHtml(text, query = '') {
+  const source = String(text ?? '');
+  const tokens = String(query ?? '')
+    .trim()
+    .split(/\s+/)
+    .map(normalize)
+    .filter(Boolean);
+  if (tokens.length === 0 || source === '') return escapeHtml(source);
+
+  const ranges = [];
+  for (const token of tokens) {
+    const chars = Array.from(token);
+    if (chars.length === 0) continue;
+    // 검색(haystack)이 공백을 무시하므로 하이라이트도 글자 사이 공백을 허용해 맞춘다.
+    const pattern = chars.map(escapeRegExp).join('\\s*');
+    const re = new RegExp(pattern, 'gi');
+    let match;
+    while ((match = re.exec(source)) !== null) {
+      if (match[0].length === 0) {
+        re.lastIndex += 1;
+        continue;
+      }
+      ranges.push([match.index, match.index + match[0].length]);
+    }
+  }
+  if (ranges.length === 0) return escapeHtml(source);
+
+  ranges.sort((a, b) => a[0] - b[0] || b[1] - a[1]);
+  const merged = [];
+  for (const [start, end] of ranges) {
+    const last = merged[merged.length - 1];
+    if (last && start <= last[1]) {
+      if (end > last[1]) last[1] = end;
+    } else {
+      merged.push([start, end]);
+    }
+  }
+
+  let out = '';
+  let cursor = 0;
+  for (const [start, end] of merged) {
+    out += escapeHtml(source.slice(cursor, start));
+    out += `<mark class="search-mark">${escapeHtml(source.slice(start, end))}</mark>`;
+    cursor = end;
+  }
+  out += escapeHtml(source.slice(cursor));
+  return out;
+}
+
 const REQUIRED_FIELDS = ['id', 'name', 'category', 'reformStatus', 'summary', 'support', 'applyVia', 'sourceUrl', 'sourceLabel', 'checkedAt'];
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
