@@ -19,6 +19,8 @@ import {
   BENEFIT_CATEGORIES,
   CHECKED_AT,
   EXISTING_BENEFITS,
+  countByCategory,
+  getBenefitCategories,
   getBoundaryGuidance,
   searchExistingBenefits,
 } from './existing-benefits.js';
@@ -162,10 +164,7 @@ function renderBoundary(result) {
     );
   }
 
-  const linkText =
-    result.boundary === 'not_eligible'
-      ? '지금 바로 신청 가능한 기존 사업 검색하기'
-      : '지금 신청 가능한 기존·병행 사업 검색하기';
+  const linkText = '조건 확인 후 신청 가능한 기존·병행 사업 검색하기';
   note.append(
     create('p', { class: 'boundary-link' }, [create('a', { href: '#existing-benefits', text: linkText })]),
   );
@@ -317,14 +316,24 @@ function renderActions(result) {
 }
 
 function buildCategoryButtons() {
+  const counts = countByCategory();
   existingCategoryEl.replaceChildren(
     ...BENEFIT_CATEGORIES.map((category) => {
-      const button = create('button', {
-        type: 'button',
-        class: 'filter-chip',
-        text: category,
-        'aria-pressed': category === existingCategory ? 'true' : 'false',
-      });
+      const count = category === '전체' ? EXISTING_BENEFITS.length : counts[category] ?? 0;
+      const button = create(
+        'button',
+        {
+          type: 'button',
+          class: 'filter-chip',
+          dataset: { category },
+          'aria-pressed': category === existingCategory ? 'true' : 'false',
+          'aria-label': `${category} ${count}개`,
+        },
+        [
+          create('span', { text: category }),
+          create('span', { class: 'chip-count', text: String(count), 'aria-hidden': 'true' }),
+        ],
+      );
       button.addEventListener('click', () => {
         existingCategory = category;
         syncCategoryButtons();
@@ -337,7 +346,7 @@ function buildCategoryButtons() {
 
 function syncCategoryButtons() {
   for (const button of existingCategoryEl.querySelectorAll('.filter-chip')) {
-    button.setAttribute('aria-pressed', button.textContent === existingCategory ? 'true' : 'false');
+    button.setAttribute('aria-pressed', button.dataset.category === existingCategory ? 'true' : 'false');
   }
 }
 
@@ -374,7 +383,7 @@ function renderExistingList() {
             text: item.reformStatus,
           }),
         ]),
-        create('p', { class: 'benefit-cat', text: item.category }),
+        create('p', { class: 'benefit-cat', text: getBenefitCategories(item).join(' · ') }),
         create('dl', { class: 'benefit-meta' }, [
           create('div', {}, [create('dt', { text: '대상 요약' }), create('dd', { text: item.summary })]),
           create('div', {}, [create('dt', { text: '지원 내용' }), create('dd', { text: item.support })]),
@@ -385,9 +394,9 @@ function renderExistingList() {
             href: item.sourceUrl,
             target: '_blank',
             rel: 'noopener noreferrer',
-            text: '공식 출처 URL 확인',
+            text: item.sourceLabel,
           }),
-          ` · 기준일 ${item.checkedAt}`,
+          create('span', { class: 'benefit-checked', text: `기준일 ${item.checkedAt}` }),
         ]),
       ]),
     ),
