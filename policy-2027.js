@@ -199,6 +199,8 @@ export function computeTimeline(rawInput) {
   const months = [];
   let newPreJuly = 0;
   let oldPreJuly = 0;
+  const ictRoundsInSettlement = [];
+  const ictRoundsInTimeline = [];
 
   for (let ageMonths = 0; ageMonths < POLICY.allowance.totalMonths; ageMonths += 1) {
     const { year, month } = addMonths(birthYear, birthMonth, ageMonths);
@@ -232,13 +234,17 @@ export function computeTimeline(rawInput) {
         });
       }
       // New-system entitlement for the same months, only used for the July settlement.
-      if (installmentOffsets.has(ageMonths)) newPreJuly += ictInstallment;
+      if (installmentOffsets.has(ageMonths)) {
+        newPreJuly += ictInstallment;
+        ictRoundsInSettlement.push(ageMonths / POLICY.ict.intervalMonths + 1);
+      }
       newPreJuly += allowanceMonthlyTotal;
       if (ageMonths < addonMonths) newPreJuly += POLICY.allowance.homeCareAddon;
       oldPreJuly += sumItems(items);
     } else {
       if (installmentOffsets.has(ageMonths)) {
         const round = ageMonths / POLICY.ict.intervalMonths + 1;
+        ictRoundsInTimeline.push(round);
         items.push({
           type: 'ict',
           label: `아이맞이지원금 ${round}회차 (분기)`,
@@ -249,7 +255,7 @@ export function computeTimeline(rawInput) {
       items.push({ type: 'allowance_cash', label: '아동기본수당 현금', amount: monthly.cash });
       items.push({ type: 'allowance_voucher', label: '아동기본수당 지역사랑상품권', amount: monthly.voucher });
       if (ageMonths < addonMonths) {
-        items.push({ type: 'homecare', label: '0~1세 가정양육 가산', amount: POLICY.allowance.homeCareAddon });
+        items.push({ type: 'homecare', label: '만 0~1세 가정양육 가산(0~23개월)', amount: POLICY.allowance.homeCareAddon });
       }
     }
 
@@ -272,6 +278,8 @@ export function computeTimeline(rawInput) {
       newPreJuly,
       oldPreJuly,
       difference,
+      ictRoundsInSettlement,
+      ictRoundsInTimeline,
       note: '7월에 한꺼번에 지급(예상)',
     };
     if (difference > 0) {
@@ -315,4 +323,18 @@ export function computeTimeline(rawInput) {
     julySettlement,
     caveats,
   };
+}
+
+// 2027-01~06 출생아의 7월 정산 카드에 붙는 한 줄 설명.
+// 정산에 합산된 아이맞이지원금 회차와 타임라인에 남는 회차를 실제 계산 결과에서 그대로 읽어 만든다.
+export function formatIctRoundsNote(settlement) {
+  if (!settlement || !Array.isArray(settlement.ictRoundsInSettlement)) return '';
+  const settled = settlement.ictRoundsInSettlement;
+  if (settled.length === 0) return '';
+  const later = Array.isArray(settlement.ictRoundsInTimeline) ? settlement.ictRoundsInTimeline : [];
+  const laterClause =
+    later.length > 0
+      ? `이후 분기별 ${later.join('·')}회차가 타임라인에 표시됩니다.`
+      : '이후 타임라인에 추가로 표시되는 회차는 없습니다.';
+  return `아이맞이지원금 ${settled.join('·')}회차(기존 첫만남이용권 포함 비교)는 위 7월 차액 정산에 합산 반영되며, ${laterClause}`;
 }

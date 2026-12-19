@@ -7,10 +7,14 @@ import {
   EXISTING_BENEFITS,
   REFORM_STATUS,
   REFORM_STATUS_LIST,
+  buildCategoryCountNote,
   countByCategory,
   countByStatus,
+  escapeHtml,
   getBenefitCategories,
   getBoundaryGuidance,
+  getOverlappingCategoryItems,
+  highlightTextHtml,
   searchExistingBenefits,
   validateExistingBenefits,
 } from './existing-benefits.js';
@@ -289,4 +293,80 @@ test('2026-12-31 비대상 화면: 검색 섹션이 결과 영역 밖에 있고 
   assert.ok(app.includes('2026-12-31 이하 출생아는 2027년 7월 개편'));
   // render()의 모든 경로에서 기존 사업 검색을 다시 렌더한다
   assert.ok((app.match(/renderExisting\(/g) || []).length >= 4);
+});
+
+test('카테고리 필터 중복 포함 안내: 중복 사업과 전체 27개를 정확히 알려 준다', () => {
+  const overlapping = getOverlappingCategoryItems();
+  assert.deepEqual(
+    overlapping.map((item) => item.id),
+    ['first-meeting-voucher', 'parent-benefit', 'child-allowance'],
+  );
+
+  const note = buildCategoryCountNote();
+  assert.equal(EXISTING_BENEFITS.length, 27);
+  assert.ok(note.includes('첫만남이용권'));
+  assert.ok(note.includes('부모급여'));
+  assert.ok(note.includes('아동수당'));
+  assert.ok(note.includes('중복 포함'));
+  assert.ok(note.includes('합계가 전체 27개보다 많아요'));
+  assert.equal(buildCategoryCountNote([...EXISTING_BENEFITS].filter((i) => !i.extraCategories)), '');
+
+  const counts = countByCategory();
+  const sum = Object.values(counts).reduce((a, b) => a + b, 0);
+  assert.equal(sum, EXISTING_BENEFITS.length + overlapping.length);
+
+  const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+  const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
+  assert.ok(html.includes('id="existing-filter-note"'));
+  assert.ok(app.includes('buildCategoryCountNote'));
+  assert.ok(app.includes('existing-filter-note'));
+});
+
+test('검색어 하이라이트: escapeHtml 후 <mark>로 감싸고 raw HTML/XSS를 막는다', () => {
+  assert.equal(escapeHtml('<b>"x" & \'y\'</b>'), '&lt;b&gt;&quot;x&quot; &amp; &#39;y&#39;&lt;/b&gt;');
+
+  const hit = highlightTextHtml('부모급여는 만 2세 미만 모든 아동', '부모급여');
+  assert.equal(
+    hit,
+    '<mark class="search-mark">부모급여</mark>는 만 2세 미만 모든 아동',
+  );
+  assert.ok(highlightTextHtml('아동수당과 부모급여', '아동수당 부모급여').includes('<mark class="search-mark">아동수당</mark>'));
+  assert.ok(highlightTextHtml('아동수당과 부모급여', '아동수당 부모급여').includes('<mark class="search-mark">부모급여</mark>'));
+  // 검색과 같이 글자 사이 공백은 무시하고 매칭한다.
+  assert.equal(highlightTextHtml('부모 급여', '부모급여'), '<mark class="search-mark">부모 급여</mark>');
+  assert.equal(highlightTextHtml('DAYCARE 보육료', 'daycare'), '<mark class="search-mark">DAYCARE</mark> 보육료');
+
+  // 검색어가 없거나 매칭이 없으면 이스케이프한 원문 그대로(태그 없음)
+  assert.equal(highlightTextHtml('a < b & "c"', ''), 'a &lt; b &amp; &quot;c&quot;');
+  assert.equal(highlightTextHtml('안전한 텍스트', '없는말'), '안전한 텍스트');
+
+  // XSS: 본문·검색어 어느 쪽에 raw HTML을 넣어도 태그로 살아나지 않는다.
+  const script = highlightTextHtml('부모급여 <script>alert(1)</script>', '부모급여');
+  assert.ok(script.includes('<mark class="search-mark">부모급여</mark>'));
+  assert.ok(!script.includes('<script'));
+  assert.ok(script.includes('&lt;script&gt;alert(1)&lt;/script&gt;'));
+
+  const img = highlightTextHtml('<img src=x onerror=alert(1)>', '<img');
+  assert.ok(!img.includes('<img'));
+  assert.ok(img.includes('&lt;img'));
+  assert.ok(img.includes('onerror=alert(1)&gt;'));
+  assert.equal((img.match(/<mark/g) || []).length, 1);
+
+  const attr = highlightTextHtml('" onmouseover="alert(1)', 'onmouseover');
+  assert.ok(!attr.includes('<"'));
+  assert.ok(attr.includes('&quot; <mark class="search-mark">onmouseover</mark>=&quot;alert(1)'));
+  assert.equal(attr.includes('<mark class="search-mark">onmouseover</mark>'), true);
+
+  // 출력 태그는 <mark class="search-mark"> 뿐이다.
+  const stripped = script.replace(/<mark class="search-mark">|<\/mark>/g, '');
+  assert.equal(/[<>]/.test(stripped), false);
+
+  // app.js는 innerHTML을 이 헬퍼에서만 쓴다.
+  const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
+  assert.equal((app.match(/\.innerHTML/g) || []).length, 1);
+  assert.ok(app.includes('node.innerHTML = highlightTextHtml(text, query);'));
+  assert.ok(app.includes("createHighlighted('h3', item.name, query)"));
+  assert.ok(app.includes("createHighlighted('dd', item.summary, query)"));
+  assert.ok(app.includes("createHighlighted('dd', item.support, query)"));
+  assert.ok(app.includes("createHighlighted('dd', item.applyVia, query)"));
 });
