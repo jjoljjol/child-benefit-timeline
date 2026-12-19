@@ -15,6 +15,13 @@ import {
   buildShareUrl,
   parseShareQuery,
 } from './export-core.js';
+import {
+  BENEFIT_CATEGORIES,
+  CHECKED_AT,
+  EXISTING_BENEFITS,
+  getBoundaryGuidance,
+  searchExistingBenefits,
+} from './existing-benefits.js';
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const STORAGE_KEY = 'child-benefit-timeline:inputs:v1';
@@ -27,9 +34,23 @@ const errorEl = $('#form-error');
 const resultsEl = $('#results');
 const emptyEl = $('#empty-state');
 const statusEl = $('#save-status');
+const existingNowEl = $('#existing-now');
+const existingQueryInput = $('#existing-query');
+const existingCategoryEl = $('#existing-categories');
+const existingCountEl = $('#existing-result-count');
+const existingEmptyEl = $('#existing-empty');
+const existingListEl = $('#existing-list');
+const existingClearBtn = $('#existing-clear');
+
+const STATUS_CLASS = {
+  '통합 대상': 'is-integrated',
+  '별도 유지': 'is-separate',
+  '변동 확인 필요': 'is-check',
+};
 
 let currentResult = null;
 let currentInput = null;
+let existingCategory = '전체';
 
 function create(tag, props = {}, children = []) {
   const node = document.createElement(tag);
@@ -110,6 +131,7 @@ function showError(message) {
   resultsEl.hidden = true;
   emptyEl.hidden = false;
   emptyEl.textContent = message;
+  renderExisting(null);
 }
 
 function setStatus(message, isError = false) {
@@ -139,6 +161,14 @@ function renderBoundary(result) {
       create('p', { text: '2027-07-01 이후 출생아입니다. 새 제도(아이맞이지원금 분기 4회 + 아동기본수당 월 단위)가 적용되는 예상입니다.' }),
     );
   }
+
+  const linkText =
+    result.boundary === 'not_eligible'
+      ? '지금 바로 신청 가능한 기존 사업 검색하기'
+      : '지금 신청 가능한 기존·병행 사업 검색하기';
+  note.append(
+    create('p', { class: 'boundary-link' }, [create('a', { href: '#existing-benefits', text: linkText })]),
+  );
 }
 
 function addStat(container, title, value, sub) {
@@ -286,6 +316,89 @@ function renderActions(result) {
   $('#timeline-card').hidden = !eligible;
 }
 
+function buildCategoryButtons() {
+  existingCategoryEl.replaceChildren(
+    ...BENEFIT_CATEGORIES.map((category) => {
+      const button = create('button', {
+        type: 'button',
+        class: 'filter-chip',
+        text: category,
+        'aria-pressed': category === existingCategory ? 'true' : 'false',
+      });
+      button.addEventListener('click', () => {
+        existingCategory = category;
+        syncCategoryButtons();
+        renderExistingList();
+      });
+      return button;
+    }),
+  );
+}
+
+function syncCategoryButtons() {
+  for (const button of existingCategoryEl.querySelectorAll('.filter-chip')) {
+    button.setAttribute('aria-pressed', button.textContent === existingCategory ? 'true' : 'false');
+  }
+}
+
+function renderExistingBanner(boundary) {
+  const guide = getBoundaryGuidance(boundary);
+  existingNowEl.replaceChildren(
+    create('h3', { text: guide.title }),
+    create('p', { text: guide.description }),
+    create('p', { class: 'help', text: guide.hint }),
+    create('p', {
+      class: 'existing-now-meta',
+      text: `수록 ${EXISTING_BENEFITS.length}개 사업 · 기준일 ${CHECKED_AT}`,
+    }),
+  );
+  existingNowEl.classList.toggle('is-old', boundary === 'not_eligible');
+  existingNowEl.classList.toggle('is-now', boundary !== null && boundary !== undefined);
+}
+
+function renderExistingList() {
+  const query = existingQueryInput.value;
+  const results = searchExistingBenefits({ query, category: existingCategory });
+  const filtering = query.trim() !== '' || existingCategory !== '전체';
+  existingCountEl.textContent = filtering
+    ? `검색 결과 ${results.length}개 (전체 ${EXISTING_BENEFITS.length}개)`
+    : `전체 ${EXISTING_BENEFITS.length}개 사업`;
+  existingEmptyEl.hidden = results.length > 0;
+  existingListEl.replaceChildren(
+    ...results.map((item) =>
+      create('article', { class: 'benefit-card', dataset: { status: item.reformStatus, id: item.id } }, [
+        create('div', { class: 'benefit-head' }, [
+          create('h3', { text: item.name }),
+          create('span', {
+            class: `status-badge ${STATUS_CLASS[item.reformStatus] || ''}`,
+            text: item.reformStatus,
+          }),
+        ]),
+        create('p', { class: 'benefit-cat', text: item.category }),
+        create('dl', { class: 'benefit-meta' }, [
+          create('div', {}, [create('dt', { text: '대상 요약' }), create('dd', { text: item.summary })]),
+          create('div', {}, [create('dt', { text: '지원 내용' }), create('dd', { text: item.support })]),
+          create('div', {}, [create('dt', { text: '신청처' }), create('dd', { text: item.applyVia })]),
+        ]),
+        create('p', { class: 'benefit-source' }, [
+          create('a', {
+            href: item.sourceUrl,
+            target: '_blank',
+            rel: 'noopener noreferrer',
+            text: '공식 출처 URL 확인',
+          }),
+          ` · 기준일 ${item.checkedAt}`,
+        ]),
+      ]),
+    ),
+  );
+}
+
+function renderExisting(boundary) {
+  renderExistingBanner(boundary);
+  renderExistingList();
+}
+
 function render() {
   const raw = readForm();
   errorEl.hidden = true;
@@ -296,6 +409,7 @@ function render() {
     resultsEl.hidden = true;
     emptyEl.hidden = false;
     emptyEl.textContent = '출산(예정)일을 입력하면 바로 타임라인을 계산합니다.';
+    renderExisting(null);
     return;
   }
 
@@ -333,6 +447,7 @@ function render() {
   renderTimeline(result);
   renderCaveats(result);
   renderActions(result);
+  renderExisting(result.boundary);
   setStatus('');
 }
 
@@ -425,6 +540,15 @@ $('#download-ics').addEventListener('click', downloadIcs);
 $('#copy-kakao').addEventListener('click', copyKakao);
 $('#copy-url').addEventListener('click', copyUrl);
 
+existingQueryInput.addEventListener('input', renderExistingList);
+existingClearBtn.addEventListener('click', () => {
+  existingQueryInput.value = '';
+  existingCategory = '전체';
+  syncCategoryButtons();
+  renderExistingList();
+  existingQueryInput.focus();
+});
+
 function registerServiceWorker() {
   if ('serviceWorker' in navigator) {
     window.addEventListener('load', () => {
@@ -444,6 +568,7 @@ function init() {
   else if (stored) writeForm(stored);
   else writeForm({ birthDate: '', rank: 'first', region: 'basic', homeCareMonths: 0, name: '' });
 
+  buildCategoryButtons();
   render();
   registerServiceWorker();
 }
