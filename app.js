@@ -1,6 +1,8 @@
 import { BRAND, formatPageTitle } from './app-core.js';
 import {
   BASIS_DATE,
+  HOME_CARE_ESTIMATE_NOTE,
+  ICT_SCHEDULE_NOTE,
   RANK_LABELS,
   REGION_LABELS,
   computeTimeline,
@@ -172,7 +174,7 @@ function renderBoundary(result) {
     );
   } else {
     note.append(
-      create('p', { text: '2027-07-01 이후 출생아입니다. 새 제도(아이맞이지원금 분기 4회 + 아동기본수당 월 단위)가 적용되는 예상입니다.' }),
+      create('p', { text: `2027-07-01 이후 출생아입니다. 새 제도(아이맞이지원금 ${ICT_SCHEDULE_NOTE} + 아동기본수당 월 단위)가 적용되는 예상입니다.` }),
     );
   }
 
@@ -216,7 +218,7 @@ function renderSummary(result) {
     grid,
     '아이맞이지원금 총액',
     formatShortWon(s.ictTotal),
-    `분기 4회 · 회차당 ${formatShortWon(s.ictInstallment)}`,
+    `${ICT_SCHEDULE_NOTE} · 회차당 ${formatShortWon(s.ictInstallment)}`,
   );
   addStat(
     grid,
@@ -224,6 +226,14 @@ function renderSummary(result) {
     formatShortWon(s.monthlyAllowanceTotal),
     `현금 ${formatShortWon(s.monthlyAllowanceCash)} + 지역사랑상품권 ${formatShortWon(s.monthlyAllowanceVoucher)}`,
   );
+  if (s.homeCareMonths > 0) {
+    addStat(
+      grid,
+      '가정양육 가산 (예상)',
+      `월 ${formatShortWon(s.homeCareAddonMonthly)} × ${s.homeCareMonths}개월`,
+      `${HOME_CARE_ESTIMATE_NOTE} · 합계 ${formatShortWon(s.homeCareAddonMonthly * s.homeCareMonths)}`,
+    );
+  }
   if (s.julySettlement !== null) {
     addStat(
       grid,
@@ -267,7 +277,7 @@ function renderSettlement(result) {
       row('아동기본수당 · 상반기 몫(출생월~6월)', formatWon(allow.newPre)),
       row('아동기본수당 · 기존 아동수당', formatWon(allow.oldPre)),
       row('아동기본수당 · 7월 차액', formatWon(allow.difference)),
-      row('가정양육 가산 · 상반기 몫(포함 가정)', formatWon(care.newPre)),
+      row(`가정양육 가산 · 상반기 몫(포함 가정) · ${HOME_CARE_ESTIMATE_NOTE}`, formatWon(care.newPre)),
       create('p', { class: 'settle-total', text: `7월 정산액(추정): ${formatWon(settle.difference)}` }),
       create('p', {
         class: 'settle-emphasis',

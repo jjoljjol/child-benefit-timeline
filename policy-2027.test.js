@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   BASIS_DATE,
+  HOME_CARE_ESTIMATE_NOTE,
+  ICT_SCHEDULE_NOTE,
   IS_ESTIMATE,
   POLICY,
   computeTimeline,
@@ -13,6 +15,7 @@ import {
   normalizeInput,
   parseIsoDate,
 } from './policy-2027.js';
+import { buildKakaoSummary } from './export-core.js';
 
 test('basis date and estimate flag are exposed', () => {
   assert.equal(BASIS_DATE, '2026-12-19');
@@ -106,6 +109,57 @@ test('new system: third child or more gets 15M plus 5M preferred bonus', () => {
   const resultBasic = computeTimeline({ birthDate: '2027-10-10', rank: 'third', region: 'basic', homeCareMonths: 0 });
   assert.equal(resultBasic.summary.ictTotal, 15_000_000);
   assert.equal(resultBasic.summary.ictInstallment, 3_750_000);
+});
+
+test('summary card ICT round copy matches the actual quarterly 4-round schedule', () => {
+  assert.equal(ICT_SCHEDULE_NOTE, '출생 후 1년간 분기 4회');
+  const result = computeTimeline({ birthDate: '2027-08-15', rank: 'first', region: 'basic', homeCareMonths: 0 });
+  const ictRows = result.months.filter((m) => m.items.some((it) => it.type === 'ict'));
+  assert.equal(ictRows.length, 4, '아이맞이지원금은 총 4회차');
+  assert.deepEqual(ictRows.map((m) => m.items.find((it) => it.type === 'ict').round), [1, 2, 3, 4]);
+  assert.deepEqual(ictRows.map((m) => m.key), ['2027-08', '2027-11', '2028-02', '2028-05'], '3개월 간격');
+  for (const row of ictRows) {
+    const item = row.items.find((it) => it.type === 'ict');
+    assert.equal(item.amount, result.summary.ictInstallment);
+    assert.ok(item.label.includes(`${item.round}회차`));
+  }
+  const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
+  assert.ok(app.includes('`${ICT_SCHEDULE_NOTE} · 회차당 ${formatShortWon(s.ictInstallment)}`'), '요약 카드 회차 문구');
+  assert.ok(app.includes('${ICT_SCHEDULE_NOTE} + 아동기본수당 월 단위'), '경계 안내 문구');
+  assert.equal(app.includes('`분기 4회 · 회차당'), false, '불명확한 기존 문구 제거');
+  const exportCore = readFileSync(new URL('./export-core.js', import.meta.url), 'utf8');
+  assert.ok(exportCore.includes('${ICT_SCHEDULE_NOTE}, 회차당 ${formatShortWon(s.ictInstallment)}'));
+  const kakao = buildKakaoSummary(result, result.input);
+  assert.ok(kakao.includes(`출생 후 1년간 분기 4회, 회차당 ${formatShortWon(result.summary.ictInstallment)}`));
+  const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+  assert.ok(html.includes('출생 후 1년간 분기 4회'));
+});
+
+test('가정양육 가산은 요약·타임라인·7월 정산·카톡·FAQ에서 예상·변동 안내를 표시한다', () => {
+  assert.equal(HOME_CARE_ESTIMATE_NOTE, '예상 · 시행령에 따라 달라질 수 있음');
+  const result = computeTimeline({ birthDate: '2027-08-15', rank: 'first', region: 'basic', homeCareMonths: 12 });
+  const homeItem = result.months[0].items.find((it) => it.type === 'homecare');
+  assert.ok(homeItem.label.includes('만 0~1세 가정양육 가산(0~23개월)'));
+  assert.ok(homeItem.label.includes(HOME_CARE_ESTIMATE_NOTE), homeItem.label);
+
+  const retro = computeTimeline({ birthDate: '2027-01-10', rank: 'first', region: 'basic', homeCareMonths: 12 });
+  assert.equal(retro.julySettlement.breakdown.homeCare.estimateNote, HOME_CARE_ESTIMATE_NOTE);
+  const july = retro.months.find((m) => m.key === '2027-07');
+  const homeSettle = july.items.find((it) => it.type === 'settlement' && it.category === 'homeCare');
+  assert.ok(homeSettle && homeSettle.label.includes(HOME_CARE_ESTIMATE_NOTE), homeSettle && homeSettle.label);
+
+  const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
+  assert.ok(app.includes("'가정양육 가산 (예상)'"), '요약 카드');
+  assert.ok(app.includes('`${HOME_CARE_ESTIMATE_NOTE} · 합계 ${formatShortWon(s.homeCareAddonMonthly * s.homeCareMonths)}`'));
+  assert.ok(app.includes('상반기 몫(포함 가정) · ${HOME_CARE_ESTIMATE_NOTE}'), '7월 정산 카드');
+
+  const kakao = buildKakaoSummary(result, result.input);
+  assert.ok(kakao.includes(`만 0~1세 가정양육 가산(0~23개월, 총 24개월) · ${HOME_CARE_ESTIMATE_NOTE}`), '카톡 요약');
+
+  const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+  const visibleFaq = html.slice(html.indexOf('<details class="faq"><summary>가정양육 가산'));
+  assert.ok(visibleFaq.slice(0, 300).includes(HOME_CARE_ESTIMATE_NOTE), 'FAQ 본문');
+  assert.ok((html.match(new RegExp(`예상 · 시행령에 따라 달라질 수 있음`, 'g')) || []).length >= 2, 'FAQ 구조화 데이터 포함');
 });
 
 test('home care months are clamped to 24 months', () => {
@@ -344,7 +398,7 @@ test('가정양육 라벨은 만 0~1세(생후 0~23개월, 총 24개월) 기준�
   assert.ok(!html.includes('0~1세(생후 24개월 미만) 어린이집'));
 
   const sw = readFileSync(new URL('./sw.js', import.meta.url), 'utf8');
-  assert.ok(sw.includes("aiorsi-child-benefit-v0.3.3"));
+  assert.ok(sw.includes("aiorsi-child-benefit-v0.3.4"));
   // network-first + offline cache fallback
   assert.ok(sw.includes('network-first'));
   assert.ok(sw.includes("cache: 'no-cache'"));
