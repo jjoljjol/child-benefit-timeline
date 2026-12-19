@@ -7,7 +7,9 @@ import {
   EXISTING_BENEFITS,
   REFORM_STATUS,
   REFORM_STATUS_LIST,
+  countByCategory,
   countByStatus,
+  getBenefitCategories,
   getBoundaryGuidance,
   searchExistingBenefits,
   validateExistingBenefits,
@@ -20,7 +22,7 @@ test('데이터 검증: 필수 필드·https 출처·기준일·중복 id 없음
 
   const ids = new Set();
   for (const item of EXISTING_BENEFITS) {
-    for (const field of ['id', 'name', 'category', 'reformStatus', 'summary', 'support', 'applyVia', 'sourceUrl', 'checkedAt']) {
+    for (const field of ['id', 'name', 'category', 'reformStatus', 'summary', 'support', 'applyVia', 'sourceUrl', 'sourceLabel', 'checkedAt']) {
       assert.equal(typeof item[field], 'string', `${item.id}.${field}`);
       assert.ok(item[field].trim().length > 0, `${item.id}.${field} 비어 있음`);
     }
@@ -58,11 +60,45 @@ test('데이터 검증: 잘못된 항목을 찾아낸다', () => {
   ];
   const errors = validateExistingBenefits(bad);
   assert.ok(errors.some((e) => e.includes("'name'")));
+  assert.ok(errors.some((e) => e.includes('sourceLabel')));
   assert.ok(errors.some((e) => e.includes('중복된 id')));
   assert.ok(errors.some((e) => e.includes('category')));
   assert.ok(errors.some((e) => e.includes('reformStatus')));
   assert.ok(errors.some((e) => e.includes('https')));
   assert.ok(errors.some((e) => e.includes('checkedAt')));
+});
+
+test('모든 항목에 기관명 sourceLabel이 있고 실제 URL 도메인과 맞다', () => {
+  const labelByHost = {
+    'www.bokjiro.go.kr': '복지로 공식 안내',
+    'www.gov.kr': '정부24 안내',
+    'www.childcare.go.kr': '아이사랑 포털 안내',
+    'idolbom.go.kr': '아이돌봄 포털 안내',
+    'm.work24.go.kr': '고용24 안내',
+    'www.work24.go.kr': '고용24 안내',
+    'www.nts.go.kr': '국세청 안내',
+    'www.mohw.go.kr': '보건복지부 안내',
+    'www.kosaf.go.kr': '한국장학재단 안내',
+    'www.easylaw.go.kr': '찾기쉬운 생활법령정보 안내',
+    'nhuf.molit.go.kr': '주택도시기금 안내',
+  };
+  const labels = new Set();
+  for (const item of EXISTING_BENEFITS) {
+    assert.equal(typeof item.sourceLabel, 'string', item.id);
+    assert.ok(item.sourceLabel.trim().length > 0, `${item.id} sourceLabel 비어 있음`);
+    assert.notEqual(item.sourceLabel, '공식 출처 URL 확인', `${item.id} 획일 문구 금지`);
+    labels.add(item.sourceLabel);
+    if (item.category === '지자체 안내') {
+      assert.equal(item.sourceLabel, '복지로 지자체 복지서비스 찾기', item.id);
+    } else {
+      const host = new URL(item.sourceUrl).host;
+      assert.equal(item.sourceLabel, labelByHost[host], `${item.id} (${host})`);
+    }
+  }
+  assert.ok(labels.size >= 8, `기관명 종류가 너무 적음: ${labels.size}`);
+  const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
+  assert.ok(app.includes('text: item.sourceLabel'), '카드에 sourceLabel을 렌더링해야 함');
+  assert.ok(!app.includes('공식 출처 URL 확인'), '획일 링크 문구가 남아 있음');
 });
 
 test('카테고리와 2027 개편 관계 배지가 요구 범위를 모두 포함한다', () => {
@@ -119,7 +155,7 @@ test('카테고리 필터: 전체와 6개 카테고리', () => {
   for (const category of DATA_CATEGORIES) {
     const results = searchExistingBenefits({ category });
     assert.ok(results.length > 0, category);
-    assert.ok(results.every((item) => item.category === category), category);
+    assert.ok(results.every((item) => getBenefitCategories(item).includes(category)), category);
   }
 
   const pregnancy = searchExistingBenefits({ category: '임신·출산' });
@@ -134,6 +170,42 @@ test('카테고리 필터: 전체와 6개 카테고리', () => {
   assert.deepEqual(searchExistingBenefits({ category: '없는 카테고리' }), []);
 });
 
+test('다중 카테고리: 부모급여·아동수당·첫만남이용권은 임신·출산과 보육·교육 모두에서 검색된다', () => {
+  const cases = [
+    ['부모급여', 'parent-benefit'],
+    ['아동수당', 'child-allowance'],
+    ['첫만남이용권', 'first-meeting-voucher'],
+  ];
+  for (const [query, id] of cases) {
+    assert.ok(searchExistingBenefits({ query, category: '임신·출산' }).some((item) => item.id === id), `${query} + 임신·출산`);
+    assert.ok(searchExistingBenefits({ query, category: '보육·교육' }).some((item) => item.id === id), `${query} + 보육·교육`);
+    assert.ok(searchExistingBenefits({ query }).some((item) => item.id === id), `${query}`);
+    assert.ok(!searchExistingBenefits({ query, category: '지자체 안내' }).some((item) => item.id === id), `${query} + 지자체 안내`);
+    const item = EXISTING_BENEFITS.find((b) => b.id === id);
+    assert.deepEqual(getBenefitCategories(item), ['임신·출산', '보육·교육']);
+  }
+
+  const counts = countByCategory();
+  for (const category of DATA_CATEGORIES) {
+    assert.equal(counts[category], searchExistingBenefits({ category }).length, category);
+  }
+  assert.equal(counts['임신·출산'], 7);
+  assert.equal(counts['보육·교육'], 8);
+  const totalAssignments = Object.values(counts).reduce((sum, n) => sum + n, 0);
+  const extraAssignments = EXISTING_BENEFITS.reduce(
+    (sum, item) => sum + (getBenefitCategories(item).length - 1),
+    0,
+  );
+  assert.equal(extraAssignments, 3);
+  assert.equal(totalAssignments, EXISTING_BENEFITS.length + extraAssignments);
+
+  // 카테고리 버튼에 건수 표시(다중 카테고리는 각 카테고리에 모두 집계)
+  const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
+  assert.ok(app.includes('countByCategory'));
+  assert.ok(app.includes('chip-count'));
+  assert.ok(app.includes('getBenefitCategories(item).join'));
+});
+
 test('검색어 + 카테고리 필터를 함께 적용한다', () => {
   const local = searchExistingBenefits({ query: '출산장려금', category: '지자체 안내' });
   assert.ok(local.length >= 1);
@@ -146,27 +218,45 @@ test('검색어 + 카테고리 필터를 함께 적용한다', () => {
   assert.ok(filteredCount < EXISTING_BENEFITS.length);
 });
 
-test('지자체 안내는 임의 금액을 단정하지 않고 공식 검색 링크로 연결한다', () => {
+test('지자체 안내는 임의 금액을 단정하지 않고 복지로 지역별 검색 페이지로 연결한다', () => {
   const local = EXISTING_BENEFITS.filter((item) => item.category === '지자체 안내');
   assert.equal(local.length, 2);
+  const verifiedPath = '/ssis-tbu/twataa/wlfareInfo/moveTWAT52005M.do';
   for (const item of local) {
     assert.equal(item.reformStatus, REFORM_STATUS.CHECK);
     assert.ok(!/\d[\d,.]*\s*(만\s*)?원/.test(`${item.summary} ${item.support}`), `${item.id}에 금액 단정`);
-    assert.ok(/^https:\/\/(www\.)?(bokjiro\.go\.kr|gov\.kr)\//.test(item.sourceUrl), `${item.id} 검색 링크`);
+    const url = new URL(item.sourceUrl);
+    assert.equal(url.protocol, 'https:', item.id);
+    assert.equal(url.host, 'www.bokjiro.go.kr', item.id);
+    assert.equal(url.pathname, verifiedPath, item.id);
+    assert.equal(url.searchParams.get('tabId'), '2', `${item.id} 지자체 탭`);
+    assert.equal(url.searchParams.get('orderBy'), 'date', item.id);
+    assert.equal(item.sourceLabel, '복지로 지자체 복지서비스 찾기', item.id);
+    assert.ok(!/^https:\/\/(www\.)?(bokjiro\.go\.kr|gov\.kr)\/?$/.test(item.sourceUrl), `${item.id} 메인 링크 금지`);
   }
+  const [grant, pregnancy] = local;
+  assert.equal(new URL(grant.sourceUrl).searchParams.get('searchTerm'), '출산');
+  // 복지로 서비스 목록 > 지자체 탭(2026-12-19 브라우저 실접속 확인: 제목 “복지서비스>서비스 찾기>서비스 목록 | 복지로”, 지자체 4,841건)
+  assert.ok(!local.some((item) => /^https:\/\/(www\.)?gov\.kr\//.test(item.sourceUrl)));
 });
 
 test('경계별 안내: 비대상(2026-12-31 이하)에서도 기존 사업 검색을 노출한다', () => {
   const guidance = getBoundaryGuidance('not_eligible');
   assert.equal(guidance.showSearch, true);
-  assert.match(guidance.title, /지금 바로 신청 가능한 기존 사업/);
+  assert.equal(guidance.title, '조건 확인 후 신청 가능한 기존·병행 사업');
   assert.match(guidance.description, /2026-12-31/);
+  assert.match(guidance.description, /조건을 확인한 뒤 신청/);
 
   for (const boundary of ['not_eligible', 'retroactive_july_settlement', 'new_system', null, undefined, 'unknown']) {
     const g = getBoundaryGuidance(boundary);
     assert.equal(g.showSearch, true, String(boundary));
-    assert.ok(g.title && g.description && g.hint, String(boundary));
+    assert.equal(g.title, '조건 확인 후 신청 가능한 기존·병행 사업', String(boundary));
+    assert.ok(g.description && g.hint, String(boundary));
   }
+  const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
+  assert.ok(app.includes('조건 확인 후 신청 가능한 기존·병행 사업 검색하기'));
+  assert.ok(!app.includes('지금 바로 신청 가능한 기존 사업'));
+  assert.ok(!app.includes('지금 신청 가능한 기존·병행 사업'));
 
   // 출생일 경계와 무관하게 기존 사업 검색 결과는 항상 제공된다
   assert.equal(searchExistingBenefits({ query: '아동수당' }).some((i) => i.id === 'child-allowance'), true);
