@@ -1,6 +1,8 @@
 // Pure export helpers: share query, KakaoTalk summary text, RFC 5545 .ics.
 import {
   BASIS_DATE,
+  HOME_CARE_ESTIMATE_NOTE,
+  ICT_SCHEDULE_NOTE,
   POLICY,
   RANK_LABELS,
   REGION_LABELS,
@@ -60,14 +62,14 @@ export function buildKakaoSummary(result, input) {
     lines.push('');
     lines.push(`■ 13세 전까지 총 지원액(추정): ${formatShortWon(s.totalUntil13)}`);
     lines.push(
-      `■ 아이맞이지원금: ${formatShortWon(s.ictTotal)} (분기 4회, 회차당 ${formatShortWon(s.ictInstallment)})`,
+      `■ 아이맞이지원금: ${formatShortWon(s.ictTotal)} (${ICT_SCHEDULE_NOTE}, 회차당 ${formatShortWon(s.ictInstallment)})`,
     );
     lines.push(
       `■ 아동기본수당: 월 ${formatShortWon(s.monthlyAllowanceTotal)} (현금 ${formatShortWon(s.monthlyAllowanceCash)} + 상품권 ${formatShortWon(s.monthlyAllowanceVoucher)})`,
     );
     if (s.homeCareMonths > 0) {
       lines.push(
-        `■ 만 0~1세 가정양육 가산(0~23개월, 총 24개월): 월 ${formatShortWon(s.homeCareAddonMonthly)} × ${s.homeCareMonths}개월`,
+        `■ 만 0~1세 가정양육 가산(0~23개월, 총 24개월) · ${HOME_CARE_ESTIMATE_NOTE}: 월 ${formatShortWon(s.homeCareAddonMonthly)} × ${s.homeCareMonths}개월`,
       );
     }
     if (result.julySettlement) {

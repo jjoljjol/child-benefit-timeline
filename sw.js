@@ -1,5 +1,5 @@
 // Bump CACHE when any app-shell asset changes so old caches are removed on activate.
-const CACHE = 'aiorsi-child-benefit-v0.3.3';
+const CACHE = 'aiorsi-child-benefit-v0.3.4';
 const SHELL = ['./', './index.html', './styles.css', './app.js', './app-core.js', './policy-2027.js', './export-core.js', './existing-benefits.js', './manifest.webmanifest', './icon.svg', './icon-192.png', './icon-512.png', './privacy.html', './terms.html'];
 
 self.addEventListener('install', (event) => {

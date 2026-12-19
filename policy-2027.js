@@ -4,6 +4,8 @@
 export const BRAND = 'AIorSI';
 export const BASIS_DATE = '2026-12-19';
 export const IS_ESTIMATE = true;
+export const ICT_SCHEDULE_NOTE = '출생 후 1년간 분기 4회';
+export const HOME_CARE_ESTIMATE_NOTE = '예상 · 시행령에 따라 달라질 수 있음';
 
 export const POLICY = Object.freeze({
   basisDate: BASIS_DATE,
@@ -269,7 +271,11 @@ export function computeTimeline(rawInput) {
       items.push({ type: 'allowance_cash', label: '아동기본수당 현금', amount: monthly.cash });
       items.push({ type: 'allowance_voucher', label: '아동기본수당 지역사랑상품권', amount: monthly.voucher });
       if (ageMonths < addonMonths) {
-        items.push({ type: 'homecare', label: '만 0~1세 가정양육 가산(0~23개월)', amount: POLICY.allowance.homeCareAddon });
+        items.push({
+          type: 'homecare',
+          label: `만 0~1세 가정양육 가산(0~23개월) · ${HOME_CARE_ESTIMATE_NOTE}`,
+          amount: POLICY.allowance.homeCareAddon,
+        });
       }
     }
 
@@ -287,9 +293,10 @@ export function computeTimeline(rawInput) {
   let oldPreJuly = 0;
   let newPreJuly = 0;
   if (boundary === 'retroactive_july_settlement') {
-    const category = (key, label, newPre, oldPre) => ({
+    const category = (key, label, newPre, oldPre, estimateNote = '') => ({
       key,
       label,
+      estimateNote,
       newPre,
       oldPre,
       difference: Math.max(0, newPre - oldPre),
@@ -299,7 +306,7 @@ export function computeTimeline(rawInput) {
     const breakdown = {
       ict: category('ict', '아이맞이지원금', preNewIct, preOldIct),
       allowance: category('allowance', '아동기본수당', preNewAllowance, preOldAllowance),
-      homeCare: category('homeCare', '가정양육 가산(포함 가정)', preNewHomeCare, 0),
+      homeCare: category('homeCare', '가정양육 가산(포함 가정)', preNewHomeCare, 0, HOME_CARE_ESTIMATE_NOTE),
     };
 
     // 초과 지급액은 하반기(7월 이후) 같은 급여에서 차감한다.
@@ -347,7 +354,7 @@ export function computeTimeline(rawInput) {
         settlementItems.push({
           type: 'settlement',
           category: part.key,
-          label: `7월 정산 · ${part.label} 차액 (예상)`,
+          label: `7월 정산 · ${part.label}${part.estimateNote ? ` · ${part.estimateNote}` : ''} 차액 (예상)`,
           amount: part.difference,
         });
       }
