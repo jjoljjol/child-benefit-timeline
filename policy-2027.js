@@ -68,8 +68,11 @@ export const SOURCES = Object.freeze([
 export const CAVEATS = Object.freeze([
   '시행령·아동수당법 개정 전 예상치입니다. 금액·지급 방식·지급일은 달라질 수 있습니다.',
   '지급일은 월 중 특정 날짜를 단정하지 않고 월 단위 예상으로만 표시합니다.',
-  '2027년 1~6월 출생아의 7월 차액은 "새 제도 예상액 − 기존 급여"를 단순 비교한 참고값입니다. 기존 급여가 더 크면 차액 0원(환수 없음 가정)으로 계산합니다.',
+  '2027년 1~6월 출생아의 7월 정산은 급여별로 계산합니다. 아이맞이지원금은 기존 첫만남이용권·부모급여와, 아동기본수당은 기존 아동수당과 차감하고, 초과 지급액은 하반기 같은 급여에서 차감합니다.',
   '기존 급여(첫만남이용권·부모급여·아동수당)는 2026년 기준 금액으로 비교했습니다.',
+  '기존 아동수당은 월 100,000원으로 가정해 정산액이 실제와 다를 수 있습니다. 실제 아동수당은 지역별로 월 10만~13만 원(현금+지역사랑상품권) 차이가 있습니다.',
+  '어린이집 이용 시 부모급여는 차액만 지급되므로 기존 급여가 줄어 7월 정산액이 달라질 수 있습니다.',
+  '보건복지부 자료에 1~6월 가정양육 가산의 정산 포함 여부가 없어 이 앱은 포함 가정으로 계산합니다. 미포함이면 과다가 최대 2,400,000원으로 커질 수 있습니다(2027-01-10생 기준: 포함 가정 600,000원 과다 → 미포함 시 2,400,000원 과다).',
   '2030년 이후 만 13세 미만 연령 확대 예산은 변동될 수 있습니다.',
   '지자체 자체 추가 지원과 어린이집 이용 시 보육료 전환은 계산에 넣지 않았습니다.',
 ]);
@@ -197,8 +200,16 @@ export function computeTimeline(rawInput) {
   }
 
   const months = [];
-  let newPreJuly = 0;
-  let oldPreJuly = 0;
+  // Benefit-by-benefit settlement (보건복지부 2026-12-03 붙임2):
+  //  - 아이맞이지원금  <-> 기존 첫만남이용권 + 부모급여
+  //  - 아동기본수당    <-> 기존 아동수당
+  //  - 가정양육 가산: 자료에 1~6월 정산 포함 여부가 없어 "포함" 가정으로 계산한다.
+  //    미포함이면 과다가 최대 2,400,000원으로 커질 수 있다(2027-01-10생 기준: 포함 600,000원 과다 → 미포함 2,400,000원 과다).
+  let preNewIct = 0;
+  let preNewAllowance = 0;
+  let preNewHomeCare = 0;
+  let preOldIct = 0;
+  let preOldAllowance = 0;
   const ictRoundsInSettlement = [];
   const ictRoundsInTimeline = [];
 
@@ -235,12 +246,15 @@ export function computeTimeline(rawInput) {
       }
       // New-system entitlement for the same months, only used for the July settlement.
       if (installmentOffsets.has(ageMonths)) {
-        newPreJuly += ictInstallment;
+        preNewIct += ictInstallment;
         ictRoundsInSettlement.push(ageMonths / POLICY.ict.intervalMonths + 1);
       }
-      newPreJuly += allowanceMonthlyTotal;
-      if (ageMonths < addonMonths) newPreJuly += POLICY.allowance.homeCareAddon;
-      oldPreJuly += sumItems(items);
+      preNewAllowance += allowanceMonthlyTotal;
+      if (ageMonths < addonMonths) preNewHomeCare += POLICY.allowance.homeCareAddon;
+      for (const it of items) {
+        if (it.type === 'old_first_meeting' || it.type === 'old_parent_benefit') preOldIct += it.amount;
+        else if (it.type === 'old_child_allowance') preOldAllowance += it.amount;
+      }
     } else {
       if (installmentOffsets.has(ageMonths)) {
         const round = ageMonths / POLICY.ict.intervalMonths + 1;
@@ -270,21 +284,76 @@ export function computeTimeline(rawInput) {
   }
 
   let julySettlement = null;
+  let oldPreJuly = 0;
+  let newPreJuly = 0;
   if (boundary === 'retroactive_july_settlement') {
-    const difference = Math.max(0, newPreJuly - oldPreJuly);
+    const category = (key, label, newPre, oldPre) => ({
+      key,
+      label,
+      newPre,
+      oldPre,
+      difference: Math.max(0, newPre - oldPre),
+      excess: Math.max(0, oldPre - newPre),
+      h2Deducted: 0,
+    });
+    const breakdown = {
+      ict: category('ict', '아이맞이지원금', preNewIct, preOldIct),
+      allowance: category('allowance', '아동기본수당', preNewAllowance, preOldAllowance),
+      homeCare: category('homeCare', '가정양육 가산(포함 가정)', preNewHomeCare, 0),
+    };
+
+    // 초과 지급액은 하반기(7월 이후) 같은 급여에서 차감한다.
+    const deductFromItems = (cat, itemTypes) => {
+      let remaining = cat.excess;
+      if (remaining <= 0) return;
+      for (const row of months) {
+        if (row.key < POLICY.settlementMonth) continue;
+        for (const item of row.items) {
+          if (remaining <= 0) break;
+          if (!itemTypes.includes(item.type) || item.amount <= 0) continue;
+          const cut = Math.min(item.amount, remaining);
+          item.amount -= cut;
+          remaining -= cut;
+          cat.h2Deducted += cut;
+        }
+        row.total = sumItems(row.items);
+        if (remaining <= 0) break;
+      }
+      cat.excessRemaining = remaining;
+    };
+    deductFromItems(breakdown.ict, ['ict']);
+    deductFromItems(breakdown.allowance, ['allowance_cash', 'allowance_voucher']);
+    deductFromItems(breakdown.homeCare, ['homecare']);
+
+    const parts = [breakdown.ict, breakdown.allowance, breakdown.homeCare];
+    newPreJuly = preNewIct + preNewAllowance + preNewHomeCare;
+    oldPreJuly = preOldIct + preOldAllowance;
+    const difference = parts.reduce((sum, part) => sum + part.difference, 0);
     julySettlement = {
       applicable: true,
       month: POLICY.settlementMonth,
       newPreJuly,
       oldPreJuly,
       difference,
+      breakdown,
       ictRoundsInSettlement,
       ictRoundsInTimeline,
-      note: '7월에 한꺼번에 지급(예상)',
+      note: '급여별 차액은 7월에, 초과 지급액은 하반기 급여에서 차감(예상)',
     };
-    if (difference > 0) {
-      const row = months.find((m) => m.key === POLICY.settlementMonth);
-      row.items.unshift({ type: 'settlement', label: '7월 차액 정산 (예상)', amount: difference });
+    const row = months.find((m) => m.key === POLICY.settlementMonth);
+    const settlementItems = [];
+    for (const part of parts) {
+      if (part.difference > 0) {
+        settlementItems.push({
+          type: 'settlement',
+          category: part.key,
+          label: `7월 정산 · ${part.label} 차액 (예상)`,
+          amount: part.difference,
+        });
+      }
+    }
+    if (settlementItems.length) {
+      row.items.unshift(...settlementItems);
       row.total = sumItems(row.items);
     }
   }

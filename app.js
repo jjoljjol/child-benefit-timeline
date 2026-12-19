@@ -168,7 +168,7 @@ function renderBoundary(result) {
   } else if (result.boundary === 'retroactive_july_settlement') {
     note.classList.add('is-warn');
     note.append(
-      create('p', { text: '2027-01-01~06-30 출생아입니다. 2027-01-01 출생아부터 소급 적용되어, 출생월~6월은 기존 급여를 먼저 받고 7월 이후 새 제도와의 차액을 7월에 한꺼번에 정산하는 예상입니다.' }),
+      create('p', { text: '2027-01-01~06-30 출생아입니다. 2027-01-01 출생아부터 소급 적용되어, 출생월~6월은 기존 급여를 먼저 받고 7월 이후 새 제도와의 차액을 급여별로 정산하는 예상입니다. 아이맞이지원금은 기존 첫만남이용권·부모급여와, 아동기본수당은 기존 아동수당과 차감하고, 초과 지급액은 하반기 같은 급여에서 차감합니다.' }),
     );
   } else {
     note.append(
@@ -229,7 +229,7 @@ function renderSummary(result) {
       grid,
       '7월 차액 정산 (추정)',
       formatShortWon(s.julySettlement),
-      s.julySettlement > 0 ? '7월에 한꺼번에 지급(예상)' : '기존 급여가 더 커서 추가 정산 없음(환수 없음 가정)',
+      s.julySettlement > 0 ? '급여별 차액을 7월에 지급(예상)' : '7월에 받을 차액 없음(초과분은 하반기 차감, 예상)',
     );
   }
 }
@@ -252,21 +252,47 @@ function renderSettlement(result) {
       create('strong', { text: value }),
     ]);
 
+  const b = settle.breakdown;
+  if (b) {
+    const ict = b.ict;
+    const allow = b.allowance;
+    const care = b.homeCare;
+    body.append(
+      row('아이맞이지원금 · 상반기 몫(출생월~6월)', formatWon(ict.newPre)),
+      row('아이맞이지원금 · 기존 첫만남이용권+부모급여', formatWon(ict.oldPre)),
+      row(
+        '아이맞이지원금 · 7월 차액 / 하반기 차감',
+        `${formatWon(ict.difference)} / ${formatWon(ict.h2Deducted)}`,
+      ),
+      row('아동기본수당 · 상반기 몫(출생월~6월)', formatWon(allow.newPre)),
+      row('아동기본수당 · 기존 아동수당', formatWon(allow.oldPre)),
+      row('아동기본수당 · 7월 차액', formatWon(allow.difference)),
+      row('가정양육 가산 · 상반기 몫(포함 가정)', formatWon(care.newPre)),
+      create('p', { class: 'settle-total', text: `7월 정산액(추정): ${formatWon(settle.difference)}` }),
+      create('p', {
+        class: 'settle-emphasis',
+        text:
+          settle.difference > 0
+            ? '급여별 차액을 7월에 지급(예상). 초과 지급액은 하반기 같은 급여에서 차감합니다.'
+            : '7월에 받을 차액이 없어요. 초과 지급액은 하반기 같은 급여에서 차감합니다(예상).',
+      }),
+    );
+  } else {
+    body.append(
+      row('기존 급여로 이미 받은 금액 (출생월~6월)', formatWon(settle.oldPreJuly)),
+      row('새 제도 예상액 (출생월~6월)', formatWon(settle.newPreJuly)),
+      create('p', { class: 'settle-total', text: `7월 정산액(추정): ${formatWon(settle.difference)}` }),
+    );
+  }
   body.append(
-    row('기존 급여로 이미 받은 금액 (출생월~6월)', formatWon(settle.oldPreJuly)),
-    row('새 제도 예상액 (출생월~6월)', formatWon(settle.newPreJuly)),
-    create('p', { class: 'settle-total', text: `7월 정산액(추정): ${formatWon(settle.difference)}` }),
-    create('p', {
-      class: 'settle-emphasis',
-      text:
-        settle.difference > 0
-          ? '7월에 한꺼번에 지급(예상)'
-          : '기존 급여가 더 커서 추가 차액이 없어요. (0원, 환수 없음 가정)',
-    }),
     create('p', { class: 'settle-ict-note', text: formatIctRoundsNote(settle) }),
     create('p', {
       class: 'help',
-      text: '차액 = 새 제도 예상액 − 기존 급여. 시행령 전 참고값이라 실제 정산 방식·금액과 다를 수 있습니다.',
+      text: '기존 아동수당은 월 10만 원으로 가정해 정산액이 실제와 다를 수 있습니다. 어린이집 이용 시 부모급여는 차액만 지급되어 정산액이 달라질 수 있습니다. 가정양육 가산은 1~6월 정산 포함 가정이며, 미포함이면 과다가 최대 2,400,000원으로 커질 수 있습니다(2027-01-10생 기준: 포함 가정 600,000원 과다 → 미포함 시 2,400,000원 과다).',
+    }),
+    create('p', {
+      class: 'help',
+      text: '정산은 급여별로 계산합니다. 시행령 전 참고값이라 실제 정산 방식·금액과 다를 수 있습니다.',
     }),
   );
 }
@@ -530,7 +556,7 @@ async function copyUrl() {
   if (!currentInput) return;
   try {
     await copyText(buildShareUrl(currentInput));
-    setStatus('공유 링크를 복사했습니다. 링크에는 아이 이름이 들어가지 않습니다.');
+    setStatus('공유 링크를 복사했습니다. 출산(예정)일·순위·지역·가정양육 기간은 링크에 포함되고, 아이 이름은 들어가지 않습니다.');
   } catch {
     setStatus('복사하지 못했습니다. 주소창의 링크를 직접 복사해 주세요.', true);
   }

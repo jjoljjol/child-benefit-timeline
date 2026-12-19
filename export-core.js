@@ -92,7 +92,7 @@ export function buildKakaoSummary(result, input) {
   }
 
   lines.push('');
-  lines.push(`자세히 보기(공유 링크): ${buildShareUrl(i)}`);
+  lines.push(`자세히 보기(공유 링크 · 출산일·순위·지역·가정양육 기간 포함, 아이 이름 미포함): ${buildShareUrl(i)}`);
   lines.push('최종 지급액·지급일은 보건복지부·지자체 공고를 확인하세요.');
   return lines.join('\n');
 }
@@ -141,9 +141,25 @@ export function foldIcsLine(line) {
   return chunks.join('\r\n');
 }
 
+// Stable short fingerprint of the child + inputs (never exposes the name itself).
+// UID must differ per child/input so two children's calendars do not collide or overwrite each other.
+function inputFingerprint(result, input) {
+  const i = input || (result && result.input) || {};
+  const raw = [i.birthDate || '', i.rank || '', i.region || '', i.homeCareMonths ?? '', i.name || ''].join('|');
+  let hash = 0x811c9dc5;
+  for (let k = 0; k < raw.length; k += 1) {
+    hash ^= raw.charCodeAt(k);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(16).padStart(8, '0');
+}
+
+const DAY_PLACEHOLDER_NOTE = '달력에는 그 달 1일로 표시하지만 실제 입금일이 아닙니다. 지급일은 월 단위 예상이며 정확한 날짜는 공표 전입니다.';
+
 export function buildIcs(result, input, options = {}) {
   const alarm = options.alarm !== false;
   const dtstamp = `${BASIS_DATE.replace(/-/g, '')}T000000Z`;
+  const fingerprint = inputFingerprint(result, input);
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
@@ -152,7 +168,7 @@ export function buildIcs(result, input, options = {}) {
     'METHOD:PUBLISH',
     `X-WR-CALNAME:${escapeIcsText('우리 아이 2027 지원금 입금 타임라인 (예상)')}`,
     'X-WR-TIMEZONE:Asia/Seoul',
-    `X-WR-CALDESC:${escapeIcsText(`기준일 ${BASIS_DATE} 예상치. 지급일은 월 단위 예상이며 공표 전입니다.`)}`,
+    `X-WR-CALDESC:${escapeIcsText(`기준일 ${BASIS_DATE} 예상치. ${DAY_PLACEHOLDER_NOTE}`)}`,
   ];
 
   if (result.eligibleForReform) {
@@ -164,10 +180,10 @@ export function buildIcs(result, input, options = {}) {
       if (regularTotal <= 0) continue;
       events.push({
         start: [row.year, row.month, 1],
-        uid: `cbt-${row.key}@child-benefit-timeline.aiorsi`,
+        uid: `cbt-${fingerprint}-${row.key}@child-benefit-timeline.aiorsi`,
         summary: `[예상] ${row.year}년 ${row.month}월 지원금 ${formatShortWon(regularTotal)}`,
         description: [
-          `기준일 ${BASIS_DATE} 예상치입니다. 지급일은 월 단위 예상이며 정확한 날짜는 공표 전입니다.`,
+          `기준일 ${BASIS_DATE} 예상치입니다. ${DAY_PLACEHOLDER_NOTE}`,
           ...regularItems.map((item) => `· ${item.label}: ${formatWon(item.amount)}`),
         ].join('\n'),
       });
@@ -177,14 +193,17 @@ export function buildIcs(result, input, options = {}) {
       const settle = result.julySettlement;
       events.push({
         start: [2027, 7, 1],
-        uid: 'cbt-settlement-2027-07@child-benefit-timeline.aiorsi',
+        uid: `cbt-${fingerprint}-settlement-2027-07@child-benefit-timeline.aiorsi`,
         summary: `[예상] 7월 차액 정산 ${formatShortWon(settle.difference)}`,
         description: [
-          `2027년 1~6월 출생아 7월 차액 정산 예상치(기준일 ${BASIS_DATE}).`,
-          `· 새 제도 예상: ${formatWon(settle.newPreJuly)}`,
-          `· 기존 급여: ${formatWon(settle.oldPreJuly)}`,
-          `· 차액(추정): ${formatWon(settle.difference)} — 7월에 한꺼번에 지급 예상`,
-          '지급일은 월 단위 예상이며 정확한 날짜는 공표 전입니다.',
+          `2027년 1~6월 출생아 7월 정산 예상치(기준일 ${BASIS_DATE}).`,
+          '급여별 정산(초과 지급액은 하반기 같은 급여에서 차감):',
+          `· 아이맞이지원금: 상반기 몫 ${formatWon(settle.breakdown.ict.newPre)} vs 기존 첫만남이용권+부모급여 ${formatWon(settle.breakdown.ict.oldPre)} → 7월 차액 ${formatWon(settle.breakdown.ict.difference)}, 하반기 차감 ${formatWon(settle.breakdown.ict.h2Deducted)}`,
+          `· 아동기본수당: 상반기 몫 ${formatWon(settle.breakdown.allowance.newPre)} vs 기존 아동수당 ${formatWon(settle.breakdown.allowance.oldPre)} → 7월 차액 ${formatWon(settle.breakdown.allowance.difference)}`,
+          `· 가정양육 가산(포함 가정): 상반기 몫 ${formatWon(settle.breakdown.homeCare.newPre)} → 7월 차액 ${formatWon(settle.breakdown.homeCare.difference)}`,
+          `· 7월 정산액(추정): ${formatWon(settle.difference)}`,
+          '· 기존 아동수당은 월 10만 원 가정, 1~6월 가정양육 가산은 정산 포함 가정입니다. 어린이집 이용 시 부모급여는 차액만 지급됩니다.',
+          DAY_PLACEHOLDER_NOTE,
         ].join('\n'),
       });
     }
