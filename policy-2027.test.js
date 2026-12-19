@@ -356,13 +356,13 @@ test('고지: 기존 아동수당 10만원 가정, 어린이집 부모급여 차
   const result = computeTimeline({ birthDate: '2027-08-15', rank: 'first', region: 'basic', homeCareMonths: 12 });
   assert.ok(result.caveats.some((c) => c.includes('아동수당은 월 100,000원으로 가정')));
   assert.ok(result.caveats.some((c) => c.includes('어린이집 이용 시 부모급여는 차액만 지급')));
-  assert.ok(result.caveats.some((c) => c.includes('가정양육 가산') && c.includes('포함 가정') && c.includes('2,400,000원')));
+  assert.ok(result.caveats.some((c) => c.includes('가정양육 가산') && c.includes('포함 가정') && c.includes('2,400,000원으로 커질 수 있습니다')));
   assert.ok(result.caveats.some((c) => c.includes('급여별로 계산')));
 
   const app = readFileSync(new URL('./app.js', import.meta.url), 'utf8');
   assert.ok(app.includes('기존 아동수당은 월 10만 원으로 가정해 정산액이 실제와 다를 수 있습니다'));
   assert.ok(app.includes('어린이집 이용 시 부모급여는 차액만 지급'));
-  assert.ok(app.includes('최대 2,400,000원까지 과다할 수 있습니다'));
+  assert.ok(app.includes('최대 2,400,000원으로 커질 수 있습니다'));
   assert.ok(app.includes('settle.breakdown'));
 });
 
