@@ -4,40 +4,182 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>우리 아이 2027 지원금 입금 타임라인 · AIorSI</title>
-<meta name="description" content="Estimate 2027 child benefit payment timelines and July settlement in your browser.">
+<meta name="description" content="출산(예정)일과 가정양육 기간을 넣으면 2027년 아이맞이지원금·아동기본수당의 월별 입금 타임라인과 1~6월생 7월 차액 정산을 예상해 주는 무료 계산기. 서버 전송 없음, .ics 달력·카톡 요약 저장.">
 <link rel="canonical" href="https://jjoljjol.github.io/child-benefit-timeline/">
 <meta property="og:type" content="website">
+<meta property="og:locale" content="ko_KR">
 <meta property="og:title" content="우리 아이 2027 지원금 입금 타임라인 · AIorSI">
-<meta property="og:description" content="Estimate 2027 child benefit payment timelines and July settlement in your browser.">
+<meta property="og:description" content="2027년 아이맞이지원금·아동기본수당 월별 입금 타임라인과 1~6월생 7월 차액 정산을 예상해 보세요. 기준일 2026-12-19 예상치.">
 <meta property="og:url" content="https://jjoljjol.github.io/child-benefit-timeline/">
 <meta property="og:site_name" content="AIorSI">
+<meta name="twitter:card" content="summary">
 <meta name="google-adsense-account" content="ca-pub-9123074917105769">
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "우리 아이 2027 지원금 입금 타임라인", "url": "https://jjoljjol.github.io/child-benefit-timeline/", "applicationCategory": "UtilitiesApplication", "operatingSystem": "Any", "inLanguage": "ko", "description": "Estimate 2027 child benefit payment timelines and July settlement in your browser.", "author": {"@type": "Organization", "name": "AIorSI"}, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "우리 아이 2027 지원금 입금 타임라인", "url": "https://jjoljjol.github.io/child-benefit-timeline/", "applicationCategory": "UtilitiesApplication", "operatingSystem": "Any", "inLanguage": "ko", "description": "2027년 아이맞이지원금·아동기본수당의 월별 입금 타임라인과 1~6월생 7월 차액 정산을 예상해 주는 정적 계산기", "author": {"@type": "Organization", "name": "AIorSI"}, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "KRW"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "2026년에 태어난 아이도 새 지원금을 받을 수 있나요?", "acceptedAnswer": {"@type": "Answer", "text": "아니요. 2026-12-31 이하 출생아는 이번 개편(아이맞이지원금·아동기본수당) 대상이 아니에요. 기존 제도(첫만남이용권·부모급여·아동수당)가 유지됩니다."}}, {"@type": "Question", "name": "2027년 1~6월 출생아의 7월 차액 정산은 무엇인가요?", "acceptedAnswer": {"@type": "Answer", "text": "2027-01-01 출생아부터 소급 적용됩니다. 출생월부터 6월까지는 기존 급여를 먼저 받고, 7월 시행 후 새 제도 예상액에서 이미 받은 금액을 뺀 차액을 7월에 한꺼번에 지급하는 방식으로 알려졌습니다. 이 앱의 정산액은 예상치입니다."}}, {"@type": "Question", "name": "아이맞이지원금은 언제 받나요?", "acceptedAnswer": {"@type": "Answer", "text": "출생 후 1년간 분기 4회 지급 예상입니다. 정확한 지급일은 시행령 전이라 공표되지 않아 이 앱은 월 단위 예상만 표시합니다."}}, {"@type": "Question", "name": "지방우대지역이면 얼마를 더 받나요?", "acceptedAnswer": {"@type": "Answer", "text": "예산안 기준으로 아이맞이지원금에 500만 원이 더해지고, 아동기본수당은 월 20만 원 대신 월 30만 원(현금 15만+지역사랑상품권 15만) 예상입니다. 우대지역 여부는 주민센터에서 확인하세요."}}, {"@type": "Question", "name": "가정양육 가산은 얼마나 받나요?", "acceptedAnswer": {"@type": "Answer", "text": "0~1세(생후 24개월 미만) 어린이집 미이용이면 아동기본수당에 월 30만 원이 추가되는 예상치입니다. 입력한 가정양육 개월 수만큼만 반영합니다."}}, {"@type": "Question", "name": "입력한 정보는 어디로 보내지나요?", "acceptedAnswer": {"@type": "Answer", "text": "서버로 보내지 않습니다. 출산(예정)일·순위·지역·가정양육 기간·아이 이름(선택)은 브라우저 localStorage에만 저장되고, 공유 링크에는 아이 이름을 넣지 않습니다."}}]}</script>
 <link rel="icon" href="./icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="stylesheet" href="./styles.css">
 </head>
 <body data-app-title="우리 아이 2027 지원금 입금 타임라인">
-<header class="site-header"><a class="brand" href="./"><span data-brand>AIorSI</span></a></header>
-<main class="wrap">
-<p class="badge">Phase 0 · 스캐폴딩</p>
-<h1>우리 아이 2027 지원금 입금 타임라인</h1>
-<p class="lead">출산(예정)일과 가정양육 기간을 넣으면 2027 아이맞이지원금·아동기본수당의 월별 입금 타임라인과 7월 차액 정산을 보여 주는 정적 계산기입니다.</p>
-<section class="card" aria-labelledby="about-title">
-<h2 id="about-title">소개</h2>
-<p>이 앱은 <span data-brand>AIorSI</span>가 만드는 정적 웹앱입니다. 서버 없이 브라우저 안에서만 동작하며, 입력값과 파일을 서버로 보내지 않습니다.</p>
-</section>
-<section class="card" aria-labelledby="next-title">
-<h2 id="next-title">준비 중</h2>
-<p>공통 스캐폴딩이 준비되었습니다. 앱 기능은 다음 단계에서 구현됩니다.</p>
-<p><a class="btn" href="https://github.com/jjoljjol/child-benefit-timeline">저장소 보기</a></p>
-</section>
-<aside class="ad-slot" hidden aria-hidden="true" data-ad-slot="below-summary"></aside>
-<aside class="ad-slot" hidden aria-hidden="true" data-ad-slot="below-content"></aside>
+<a class="skip-link" href="#main">본문으로 건너뛰기</a>
+<header class="site-header">
+  <a class="brand" href="./"><span data-brand>AIorSI</span></a>
+  <span class="badge badge-estimate" id="estimate-badge">예상치 · 기준일 2026-12-19</span>
+</header>
+<main id="main" class="wrap">
+  <h1>우리 아이 2027 지원금<br>입금 타임라인</h1>
+  <p class="lead">출산(예정)일과 가정양육 기간을 넣으면 2027년 7월 시행 예정인 <strong>아이맞이지원금·아동기본수당</strong>의 월별 입금 타임라인과 1~6월생 <strong>7월 차액 정산</strong>을 바로 보여 줍니다.</p>
+  <p class="estimate-banner" role="note"><strong>예상치 · 기준일 2026-12-19</strong><br>시행령·아동수당법 개정 전 예산안 기준입니다. 금액·지급 방식·지급일은 달라질 수 있고, 지급일은 월 중 날짜를 단정하지 않습니다.</p>
+
+  <section class="card" aria-labelledby="form-title">
+    <h2 id="form-title">아이 정보 입력</h2>
+    <form id="benefit-form" novalidate>
+      <div class="field">
+        <label for="birth-date">출산(예정)일</label>
+        <input type="date" id="birth-date" name="birthDate" required aria-describedby="birth-help">
+        <p class="help" id="birth-help">2027-07-01 이후 출생 → 새 제도 / 2027-01-01~06-30 출생 → 소급·7월 차액 정산 / 2026-12-31 이하 출생 → 개편 대상 아님(기존 제도 안내)</p>
+      </div>
+
+      <fieldset class="field">
+        <legend>출생 순위</legend>
+        <div class="chips">
+          <label class="chip"><input type="radio" name="rank" value="first" checked><span>첫째</span></label>
+          <label class="chip"><input type="radio" name="rank" value="second"><span>둘째</span></label>
+          <label class="chip"><input type="radio" name="rank" value="third"><span>셋째 이상</span></label>
+        </div>
+        <p class="help">쌍둥이·다둥이는 각각 한 명씩 순위를 따로 계산하세요. (예: 둘째·셋째)</p>
+      </fieldset>
+
+      <fieldset class="field">
+        <legend>거주 지역</legend>
+        <div class="chips">
+          <label class="chip"><input type="radio" name="region" value="basic" checked><span>기본 지역</span></label>
+          <label class="chip"><input type="radio" name="region" value="preferred"><span>지방우대지역</span></label>
+        </div>
+        <details class="help-box">
+          <summary>지방우대지역인지 모르겠어요</summary>
+          <ul>
+            <li>행정안전부가 정한 <strong>지방우대지역</strong>(인구감소지역·지방소멸대응기금 대상 지역 등)인지 확인해 보세요.</li>
+            <li>모르면 <strong>기본 지역</strong>으로 계산하세요. 관할 주민센터(행정복지센터)에서 확인할 수 있습니다.</li>
+            <li>우대지역 예상 혜택: 아이맞이지원금 <strong>+500만 원</strong>, 아동기본수당 월 20만 → <strong>월 30만 원</strong>(현금 15만+지역사랑상품권 15만).</li>
+          </ul>
+        </details>
+      </fieldset>
+
+      <div class="field">
+        <label for="homecare">가정양육 기간 (0~1세, 어린이집 미이용 예정 개월)</label>
+        <div class="quick-row" role="group" aria-label="가정양육 기간 빠른 선택">
+          <button type="button" class="quick" data-homecare="0">0개월</button>
+          <button type="button" class="quick" data-homecare="6">6개월</button>
+          <button type="button" class="quick" data-homecare="12">12개월</button>
+          <button type="button" class="quick" data-homecare="18">18개월</button>
+          <button type="button" class="quick" data-homecare="24">24개월</button>
+        </div>
+        <input type="number" id="homecare" name="homeCareMonths" min="0" max="24" step="1" inputmode="numeric" value="0" aria-describedby="homecare-help">
+        <p class="help" id="homecare-help">생후 24개월 미만 중 어린이집을 쓰지 않는 예정 개월 수(0~24)입니다. 가산은 그 개월만 적용합니다.</p>
+      </div>
+
+      <div class="field">
+        <label for="child-name">아이 이름 <span class="optional">(선택)</span></label>
+        <input type="text" id="child-name" name="childName" maxlength="20" autocomplete="off" placeholder="예: 하늘" aria-describedby="name-help">
+        <p class="help" id="name-help">화면 표시용입니다. 서버로 보내지 않고 localStorage에만 저장하며, 공유 링크에는 넣지 않습니다.</p>
+      </div>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary">타임라인 계산</button>
+        <button type="button" class="btn btn-secondary" id="reset-btn">초기화</button>
+      </div>
+      <p class="form-error" id="form-error" role="alert" hidden></p>
+    </form>
+  </section>
+
+  <p class="empty-state card" id="empty-state">출산(예정)일을 입력하면 바로 타임라인을 계산합니다.</p>
+
+  <section id="results" hidden aria-live="polite">
+    <div id="boundary-note" class="card boundary-note"></div>
+
+    <section class="card" aria-labelledby="summary-title">
+      <h2 id="summary-title">요약</h2>
+      <div class="summary-grid" id="summary-grid"></div>
+    </section>
+
+    <section class="card settlement-card" id="settlement-card" hidden aria-labelledby="settlement-title">
+      <h2 id="settlement-title">7월 차액 정산 (2027년 상반기 출생)</h2>
+      <div id="settlement-body"></div>
+    </section>
+
+    <aside class="ad-slot" hidden aria-hidden="true" data-ad-slot="below-summary"></aside>
+
+    <section class="card" id="actions-card" aria-labelledby="save-title">
+      <h2 id="save-title">저장하고 공유하기</h2>
+      <div class="actions-row">
+        <button type="button" class="btn btn-primary" id="download-ics">.ics 달력 다운로드</button>
+        <button type="button" class="btn btn-secondary" id="copy-kakao">카톡 요약 복사</button>
+        <button type="button" class="btn btn-secondary" id="copy-url">공유 링크 복사</button>
+      </div>
+      <label class="check"><input type="checkbox" id="ics-alarm" checked> 캘린더 알림 포함 (전날 오전 9시 예상)</label>
+      <p class="help" id="save-status" role="status"></p>
+    </section>
+
+    <section class="card" id="timeline-card" aria-labelledby="timeline-title">
+      <h2 id="timeline-title">월별 입금 타임라인</h2>
+      <p class="help">출생월부터 만 12세 마지막 달까지 156개월입니다. 지급일은 날짜를 정하지 않고 <strong>월 단위 예상</strong>으로 표시합니다. 연도를 눌러 펼쳐 보세요.</p>
+      <div id="timeline"></div>
+    </section>
+
+    <aside class="ad-slot" hidden aria-hidden="true" data-ad-slot="below-timeline"></aside>
+
+    <section class="card" aria-labelledby="caveat-title">
+      <h2 id="caveat-title">꼭 확인하세요</h2>
+      <ul id="caveats-list" class="caveats"></ul>
+    </section>
+  </section>
+
+  <section class="card" aria-labelledby="apply-title">
+    <h2 id="apply-title">신청 방법</h2>
+    <ol class="steps">
+      <li><strong>출생신고와 함께</strong> 정부24 <strong>행복출산 원스톱 서비스</strong> 또는 주민센터(행정복지센터)에서 신청합니다.</li>
+      <li>온라인으로는 <strong>복지로(bokjiro.go.kr)</strong>에서도 신청할 수 있습니다.</li>
+      <li>출생일을 포함한 60일 이내에 신청하면 출생월부터 소급되는 경우가 많습니다. 세부 기준은 주민센터에 확인하세요.</li>
+    </ol>
+    <h3>준비물 체크리스트</h3>
+    <ul class="checklist">
+      <li>부모 신분증</li>
+      <li>출생신고 접수증 또는 출생 관련 서류</li>
+      <li>급여 입금 계좌·국민행복카드 정보</li>
+      <li>가족관계증명서(출생 순위 확인용, 필요한 경우)</li>
+    </ul>
+    <p class="help">준비물은 지자체·신청 방법에 따라 다를 수 있습니다.</p>
+  </section>
+
+  <section class="card" aria-labelledby="faq-title">
+    <h2 id="faq-title">자주 묻는 질문</h2>
+    <details class="faq"><summary>2026년에 태어난 아이도 새 지원금을 받을 수 있나요?</summary><p>아니요. 2026-12-31 이하 출생아는 이번 개편(아이맞이지원금·아동기본수당) 대상이 아니에요. 기존 제도(첫만남이용권·부모급여·아동수당)가 유지됩니다.</p></details>
+    <details class="faq"><summary>2027년 1~6월 출생아의 7월 차액 정산은 무엇인가요?</summary><p>2027-01-01 출생아부터 소급 적용됩니다. 출생월부터 6월까지는 기존 급여를 먼저 받고, 7월 시행 후 새 제도 예상액에서 이미 받은 금액을 뺀 차액을 7월에 한꺼번에 지급하는 방식으로 알려졌습니다. 이 앱의 정산액은 예상치입니다.</p></details>
+    <details class="faq"><summary>아이맞이지원금은 언제 받나요?</summary><p>출생 후 1년간 분기 4회 지급 예상입니다. 정확한 지급일은 시행령 전이라 공표되지 않아 이 앱은 월 단위 예상만 표시합니다.</p></details>
+    <details class="faq"><summary>지방우대지역이면 얼마를 더 받나요?</summary><p>예산안 기준으로 아이맞이지원금에 500만 원이 더해지고, 아동기본수당은 월 20만 원 대신 월 30만 원(현금 15만+지역사랑상품권 15만) 예상입니다. 우대지역 여부는 주민센터에서 확인하세요.</p></details>
+    <details class="faq"><summary>가정양육 가산은 얼마나 받나요?</summary><p>0~1세(생후 24개월 미만) 어린이집 미이용이면 아동기본수당에 월 30만 원이 추가되는 예상치입니다. 입력한 가정양육 개월 수만큼만 반영합니다.</p></details>
+    <details class="faq"><summary>입력한 정보는 어디로 보내지나요?</summary><p>서버로 보내지 않습니다. 출산(예정)일·순위·지역·가정양육 기간·아이 이름(선택)은 브라우저 localStorage에만 저장되고, 공유 링크에는 아이 이름을 넣지 않습니다.</p></details>
+  </section>
+
+  <section class="card" aria-labelledby="source-title">
+    <h2 id="source-title">출처와 면책</h2>
+    <ul class="sources">
+      <li><a href="https://www.korea.kr/news/policyFocusView.do?newsId=148971130&pkgId=49500845" target="_blank" rel="noopener noreferrer">보건복지부 2027 예산안 (korea.kr)</a></li>
+      <li><a href="https://www.betterfuture.go.kr/home/kor/M916047858/board.do?act=detail&deleteAt=N&idx=3131" target="_blank" rel="noopener noreferrer">인구전략위원회 Q&amp;A (2026-09-23)</a></li>
+      <li><a href="https://www.bokjiro.go.kr/ssis-tbu/cms/pc/news/news/1310283_1114.html" target="_blank" rel="noopener noreferrer">복지뉴스 (복지로, 2026-08-28)</a></li>
+      <li><a href="https://www.yna.co.kr/view/AKR20261216114900054" target="_blank" rel="noopener noreferrer">연합뉴스 (2026-12-16, 지방우대·1~6월생 차액)</a></li>
+      <li><a href="https://www.ibabynews.com/news/articleView.html?idxno=157557" target="_blank" rel="noopener noreferrer">베이비뉴스 (2026-12-03, 예산 확정·2027-01-01생 소급)</a></li>
+      <li><a href="https://www.bokjiro.go.kr/" target="_blank" rel="noopener noreferrer">복지로 (bokjiro.go.kr)</a></li>
+    </ul>
+    <p class="help">모든 금액과 시점은 <strong>예상치 · 기준일 2026-12-19</strong>이며, 시행령·아동수당법 개정과 예산 변동에 따라 달라질 수 있습니다. 최종 지급액·지급일은 보건복지부·지자체 공고를 확인하세요. 이 앱은 정부·지자체와 무관한 참고용 도구입니다.</p>
+  </section>
 </main>
+
 <footer class="site-footer">
-<p><span data-brand>AIorSI</span> · <a href="./privacy.html">개인정보처리방침</a> · <a href="./terms.html">이용약관</a> · <a href="https://github.com/jjoljjol/child-benefit-timeline">GitHub</a></p>
+  <p><span data-brand>AIorSI</span> · <a href="./privacy.html">개인정보처리방침</a> · <a href="./terms.html">이용약관</a> · <a href="https://github.com/jjoljjol/child-benefit-timeline">GitHub</a></p>
+  <p class="footer-note">서버 없이 브라우저 안에서만 계산합니다. 입력값은 기기 밖으로 나가지 않습니다.</p>
 </footer>
 <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9123074917105769" crossorigin="anonymous"></script>
 <script type="module" src="./app.js"></script>
